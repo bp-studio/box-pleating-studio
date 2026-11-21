@@ -42,8 +42,12 @@ namespace Display {
 		stage = new Container();
 		designs = new Container();
 		ui = new Container();
-		stage.addChild(designs, ui);
+		stage.addChild(designs, ui, scrollView.$view);
 		stage.eventMode = "static";
+
+		// Avoid hovering effects on other objects while using the scrollbars
+		scrollView.addEventListener("grab", () => $setInteractive(false));
+		scrollView.addEventListener("release", () => $setInteractive(true));
 
 		useBackground(renderer);
 		boundary = useControlEventBoundary(renderer, stage);

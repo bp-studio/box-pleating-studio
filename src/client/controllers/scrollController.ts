@@ -43,20 +43,15 @@ export namespace ScrollController {
 	document.addEventListener("contextmenu", menu);
 
 	export function $init(): void {
-		display.scrollView.$onScroll(p => {
-			if(_scrolling) return;
-			const sheet = ProjectService.sheet.value;
-			if(!sheet) return;
-			sheet.$scroll = p;
-			// By the wheel, the touchpad, or the scrollbar
+		display.scrollView.$onScroll(() => {
+			// By the wheel, the touchpad, the keyboard, or the scrollbar
 			Analytics.input("pan", "scroll", true);
 		});
 
-		// Restore the scroll position as we switch the view
+		// The viewport might have changed while the sheet was inactive,
+		// so we check the scroll position as we switch the view.
 		watch(ProjectService.sheet, sheet => {
-			if(!sheet) return;
-			display.scrollView.$updateScrollbar();
-			display.scrollView.$scrollTo(sheet.$scroll.x, sheet.$scroll.y);
+			if(sheet) display.scrollView.$updateScrollbar();
 		});
 	}
 

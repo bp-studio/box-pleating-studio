@@ -3,20 +3,12 @@
 	overflow: hidden;
 }
 
+/* The scrollbars are drawn by Pixi, see ScrollView. */
 #divWorkspace canvas {
-	position: sticky;
-
-	/* iPhone 6 */
-	top: 0;
-	left: 0;
+	display: block;
 }
 
 @media print {
-	#divWorkspace div {
-		width: unset !important;
-		height: unset !important;
-	}
-
 	#divWorkspace canvas {
 		display: none;
 	}
@@ -32,14 +24,6 @@
 }
 
 @media screen {
-	#divWorkspace.scroll-x {
-		overflow-x: scroll;
-	}
-
-	#divWorkspace.scroll-y {
-		overflow-y: scroll;
-	}
-
 	#divWorkspace div {
 		position: absolute;
 		top: 0;

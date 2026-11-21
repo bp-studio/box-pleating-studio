@@ -164,6 +164,7 @@ export namespace Interaction {
 				initScroll(event, method);
 				return;
 			}
+			if(display.scrollView.$pointerDown(event)) return;
 		} else {
 			const touchCount = event.touches.length;
 			if(touchCount > 1) {
@@ -259,10 +260,9 @@ export namespace Interaction {
 	}
 
 	function wheel(event: WheelEvent): void {
-		if(event.ctrlKey || event.metaKey) {
-			event.preventDefault();
-			ZoomController.$wheel(event);
-		}
+		event.preventDefault();
+		if(event.ctrlKey || event.metaKey) ZoomController.$wheel(event);
+		else display.scrollView.$wheel(event);
 	}
 
 	function initScroll(event: MTEvent, method: string): void {
