@@ -94,6 +94,17 @@ describe("Optimizer", () => {
 		expect(result.width).to.be.at.most(20);
 	});
 
+	it("Swaps branches in random layouts", async () => {
+		const instance = await optimizer({
+			print: () => undefined,
+			checkInterrupt: () => false,
+		});
+		const bridge = new Bridge(instance);
+		const request: OptimizerRequest = { ...tidyRequest, layout: "random", random: 3 };
+		const result = await bridge.solve(request, 1);
+		expect(result.width).to.be.at.most(20);
+	});
+
 	// This is the template for examine issues. Uncomment to use it.
 
 	// eslint-disable-next-line vitest/no-commented-out-tests
