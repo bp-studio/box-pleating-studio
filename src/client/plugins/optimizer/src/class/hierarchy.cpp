@@ -1,7 +1,5 @@
 
 #include "hierarchy.h"
-#include "constraint/circleConstraint.h"
-#include "constraint/roundedConstraint.h"
 
 Hierarchy::Hierarchy(const emscripten::val &data, const Sheet *sheet): sheet(sheet) {
 	auto array = data["leaves"];
@@ -39,21 +37,6 @@ Hierarchy::Hierarchy(const emscripten::val &data, const Sheet *sheet): sheet(she
 			parent_map.emplace(id, &parent);
 		}
 	}
-}
-
-ConstraintList Hierarchy::generate_constraints() const {
-	ConstraintList cons;
-	sheet->add_bounds(cons, flaps);
-
-	for(const auto &entry: dist_map) {
-		auto [i, j, dist] = entry;
-		if(flaps[i].has_dimension() || flaps[j].has_dimension()) {
-			cons.emplace_back(make_unique<RoundedConstraint>(i, j, dist, &flaps));
-		} else {
-			cons.emplace_back(make_unique<CircleConstraint>(i, j, dist));
-		}
-	}
-	return cons;
 }
 
 const Parent *Hierarchy::get_parent(const int id) const {

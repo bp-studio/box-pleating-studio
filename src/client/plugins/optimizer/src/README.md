@@ -11,8 +11,8 @@ but it turns out that re-writing everything in C++ dramatically improve everythi
 
 The idea of using the SciPy as optimizer was originally suggested by
 [Brandon Wong](https://web.mit.edu/wongb/www/origami/), and it turned out to be pretty successful.
-After migrating to C++, we use [NLopt](https://github.com/stevengj/nlopt) as the core optimizer instead.
-Both SciPy and NLopt has some pretty mature functionality when it comes to solving continuous optimization problems.
+After migrating to C++, we used [NLopt](https://github.com/stevengj/nlopt) as the core optimizer instead,
+and later replaced it with a penalty method of our own (see below), which is much faster.
 However, dealing with box pleating requires discrete optimization and a few more ingredients.
 I shall give a brief explanation of how the algorithm works here.
 
@@ -33,11 +33,9 @@ which are instances of the classical circle-river packing problem
 studied by Robert J. Lang and implemented in his [TreeMaker](https://langorigami.com/article/treemaker/) app.
 Essentially, the problem is about minimizing the sheet size while constraining the Euclidean
 distances between each pair of flaps to be at least the corresponding structural distances.
-We use the sequential least squares programming
-(SLSQP, a type of [SQP](https://en.wikipedia.org/wiki/Sequential_quadratic_programming) method)
-implemented in NLopt (which was inspired by that of SciPy) to solve such problems.
-The method starts with a given initial layout (discussed next) and improves the layout progressively,
-until it finds a solution that has no better alternatives nearby (i.e. local optima).
+The method starts with a given initial layout (discussed in the next section) and improves the layout progressively,
+until it finds a solution that has no better alternatives nearby (i.e. local optima),
+as described in the section of local solving.
 The other two stages, on the other hand, work entirely on the integer grid
 and are solved by combinatorial search instead.
 
@@ -48,14 +46,14 @@ One can either use the current layout in the workspace,
 or let the Optimizer to generate random layouts and use the most promising one.
 
 When we use the current layout as reference,
-using only SLSQP will typically result in a layout that has essentially the same arrangement,
+a single round of local solving will typically result in a layout that has essentially the same arrangement,
 only packed as tightly as possible.
 To explore more possible arrangements, there is an option of "trying variations",
 and what it does is to use the [Basin-hopping algorithm](https://en.wikipedia.org/wiki/Basin-hopping)
 to find potentially better solutions.
-Simply put, it tries to slightly "jiggle" the arrangement and run SLSQP again on the jiggled layout,
-repeating the process several times.
-This will take longer than a single round of SLSQP,
+Simply put, it tries to perturb the arrangement a little and solve again from the perturbed layout,
+repeating the process several times and keeping the improvements.
+This will take longer than a single round of local solving,
 but has a pretty good chance of finding a better arrangement if there is one.
 
 Random layout mode, on the other hand,
@@ -71,14 +69,82 @@ More complicated tree could be simplified multiple times,
 ensuring the generated layout makes basic sense.
 Also, Basin-hopping is automatically enabled in this mode.
 
+### Perturbations of Basin-hopping
+
+Our implementation of Basin-hopping was originally ported from SciPy,
+where each step "jiggles" all the coordinates by a small random amount.
+That turns out to be nearly useless here:
+the local solver almost always brings the jiggled layout back to the same local optimum.
+Swapping two flaps works much better, as it jumps to a different arrangement,
+but swapping two arbitrary flaps mostly produces nonsense,
+as it breaks the grouping of the flaps according to the tree structure.
+
+So the main perturbation is swapping *branches* of the tree:
+pick a node with at least two branches containing flaps,
+pick two of those branches,
+and swap the two groups of flaps (translating each group to the centroid of the other),
+keeping the arrangements within the branches.
+
+- In the random layout mode, branches of any size are swapped,
+  and a slightly worse sheet (by less than about a grid unit) is occasionally accepted
+  to escape from local optima.
+  This makes the sheets about 14% smaller than with jiggling,
+  at the cost of about 40% more time.
+- When trying variations of the current layout,
+  only the branches with at most 8 flaps are swapped (alternating randomly with jiggling),
+  and only improvements are accepted,
+  so that the result remains similar to the original arrangement
+  except for some local changes.
+
+### Local solving
+
+The first generation of the local solver was the sequential least squares programming
+(SLSQP, a type of [SQP](https://en.wikipedia.org/wiki/Sequential_quadratic_programming) method)
+implemented in NLopt, which treated the problem as it is:
+maximizing the scale subject to one nonlinear constraint for every pair of flaps.
+The trouble is that each iteration of SLSQP solves a least squares subproblem with all the constraints at once,
+which takes about O(n⁴) time for n flaps with dense linear algebra.
+With a hundred flaps (about 5,000 constraints), a single round could take minutes,
+and it often stopped at the iteration limit before converging.
+
+The current solver takes the approach used by most of the recent algorithms for circle packing instead.
+For a fixed scale, it turns all the constraints into a penalty *energy*:
+the sum of the squared overlaps of the pairs of flaps (and of the violations of the sheet boundary).
+Think of the flaps as elastic disks pushing each other away;
+the layout is feasible for the scale if and only if the disks can be relaxed to zero energy,
+which is an unconstrained minimization solved by [L-BFGS](https://en.wikipedia.org/wiki/Limited-memory_BFGS)
+(a quasi-Newton method that only keeps the last few steps in memory).
+On success, the scale is increased (i.e. the sheet is shrunk) and the layout is relaxed again;
+on failure, the increment is halved, until it is below 0.1%.
+
+This has a few advantages:
+
+1. Each iteration costs only one evaluation of the energy and a few vector operations,
+   instead of solving a dense subproblem.
+2. Only the pairs that are close to each other contribute to the energy,
+   so we keep a [Verlet neighbor list](https://en.wikipedia.org/wiki/Verlet_list):
+   the pairs within a few grid units of overlapping, rebuilt only when the flaps have moved far enough.
+   As the distance between two flaps changes no faster than the flaps themselves,
+   this gives exactly the same results as considering all the pairs.
+3. Most of the time is spent on proving that a scale is not attainable,
+   so we give up as soon as the energy stops decreasing noticeably.
+4. It is robust against bad initial layouts, where SLSQP would sometimes collapse into a terrible solution.
+
+In our benchmarks with random trees (with basin-hopping),
+it was about 20x faster than SLSQP for 20 flaps and over 300x faster for 100 flaps,
+while the resulting sheets were typically a few percent smaller.
+On a collection of real designs (a single round from the existing layouts),
+the sheets became smaller for 18 out of 43 designs and larger for only one (by a single grid unit),
+and the design with 176 flaps took 0.1 second instead of two minutes.
+
 ## Fitting
 
 The first generation of the fitting algorithm was essentially what is known as
 [NLP diving](https://www.scipopt.org/doc/html/heur__nlpdiving_8h.html) in the
 MINLP literature: it fixed the flaps one by one to nearby grid points (in the
-order of their distances to the origin), re-ran SLSQP after each fixing to let
+order of their distances to the origin), re-ran the local solver after each fixing to let
 the remaining flaps adjust, and never backtracked.
-It always produced valid layouts, but it was slow (one SLSQP run per flap per
+It always produced valid layouts, but it was slow (one local solve per flap per
 candidate) and could end up with sheets noticeably larger than necessary.
 
 The current algorithm takes a completely different view of the problem.

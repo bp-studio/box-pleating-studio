@@ -15,7 +15,7 @@ Note that the debug build is about 25x slower than the optimized ones.
 For timing, build an optimized Node.js build with
 
 ```sh
-make MODE=opt "CXXFLAG_opt=-O3 -fno-exceptions -flto -D_OPENMP" "DEP_opt=lib/include/libnlopt.slsqp.2.11.0.a" "LDFLAG_opt=-lnlopt.slsqp.2.11.0 -sENVIRONMENT=node"
+make MODE=opt "CXXFLAG_opt=-O3 -fno-exceptions -flto -D_OPENMP" "LDFLAG_opt=-sENVIRONMENT=node"
 ```
 
 and change the import in `optimizer.bench.ts` to `lib/optimizer/opt/optimizer.js`.

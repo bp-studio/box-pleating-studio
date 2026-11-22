@@ -54,12 +54,15 @@ inline int64_t square(const int64_t v) {
 	return v * v;
 }
 
-/** Signed distance between two intervals (see RoundedConstraint). Integer version. */
+/**
+ * Signed distance between two intervals, given by the left endpoints and the widths;
+ * the formula is `max(l1 - r2, 0) + min(r1 - l2, 0)`. Integer version.
+ */
 inline int interval_distance(const int l1, const int w1, const int l2, const int w2) {
 	return max(l1 - l2 - w2, 0) + min(l1 + w1 - l2, 0);
 }
 
-/** Signed distance between two intervals (see RoundedConstraint). Real version. */
+/** Signed distance between two intervals. Real version. */
 inline double interval_distance(const double l1, const double w1, const double l2, const double w2) {
 	return max(l1 - l2 - w2, 0.0) + min(l1 + w1 - l2, 0.0);
 }

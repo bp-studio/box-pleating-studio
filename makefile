@@ -15,21 +15,17 @@ DEP := $(patsubst $(SRCF)/%.cpp,$(TEMP)/%.d,$(SRC))
 OUT := optimizer
 
 LIB := lib/include
-NLOPT := nlopt.slsqp.2.11.0
-
 CXXFLAG_dist = -O3 -fno-exceptions -flto
 CXXFLAG_dist_mp = -O3 -fno-exceptions -flto -fopenmp -pthread -mbulk-memory
 CXXFLAG_debug = -g -Wno-limited-postlink-optimizations -sNO_DISABLE_EXCEPTION_CATCHING -D_OPENMP
 
-DEP_dist = $(LIB)/lib$(NLOPT).a
-DEP_dist_mp = $(LIB)/lib$(NLOPT)-mp.a $(LIB)/libsimpleomp.a
-DEP_debug = $(LIB)/lib$(NLOPT).a
+DEP_dist_mp = $(LIB)/libsimpleomp.a
 
 POST_dist_mp = @node lib/optimizer/post-build.js
 
-LDFLAG_dist = -l$(NLOPT) -sENVIRONMENT=worker -sASYNCIFY=1
-LDFLAG_dist_mp = -l$(NLOPT)-mp -lsimpleomp -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency -sENVIRONMENT=worker
-LDFLAG_debug = -l$(NLOPT) -sENVIRONMENT=node
+LDFLAG_dist = -sENVIRONMENT=worker -sASYNCIFY=1
+LDFLAG_dist_mp = -lsimpleomp -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency -sENVIRONMENT=worker
+LDFLAG_debug = -sENVIRONMENT=node
 
 # https://emscripten.org/docs/tools_reference/emcc.html
 # https://github.com/emscripten-core/emscripten/blob/main/src/settings.js

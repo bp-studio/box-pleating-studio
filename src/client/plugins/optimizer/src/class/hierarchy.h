@@ -1,7 +1,6 @@
 
 #pragma once
 
-#include "constraint/constraint.h"
 #include "global/global.h"
 #include "parent.h"
 #include "sheet/sheet.h"
@@ -30,7 +29,6 @@ class Hierarchy {
 	/** The structure of the tree; only available for the last hierarchy, and could be null. */
 	const Tree *tree = nullptr;
 
-	ConstraintList generate_constraints() const;
 	const Parent *get_parent(const int id) const;
 
   private:

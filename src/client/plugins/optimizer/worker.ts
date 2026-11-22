@@ -17,7 +17,7 @@ try {
 		mainScriptUrlOrBlob: url,
 
 		print: (msg: string) => {
-			if(msg.startsWith("NLopt")) {
+			if(msg == "Optimizer ready") {
 				console.log(msg);
 				postMessage({ event: "init" });
 			} else if(msg.startsWith("{")) {

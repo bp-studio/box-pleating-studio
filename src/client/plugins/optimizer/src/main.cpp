@@ -2,17 +2,15 @@
 #include <emscripten.h>
 #include <emscripten/bind.h>
 #include <iostream>
-#include <nlopt.h>
 #include <vector>
 
 #include "branching/csp.h"
 #include "branching/tidy.h"
 #include "class/problem.h"
-#include "constraint/circleConstraint.h"
 #include "math/basinHopping.h"
 #include "math/heuristics.h"
+#include "math/relax.h"
 #include "math/scale.h"
-#include "math/solver.h"
 
 using namespace std;
 
@@ -29,18 +27,36 @@ vector<double> read_initial_vector(const emscripten::val &data, const Hierarchy 
 	return x;
 }
 
-BasinHoppingParams bhp = {
+/**
+ * For the random layouts: free exploration by swapping branches of any size,
+ * occasionally accepting slightly worse sheets.
+ */
+const BasinHoppingParams random_bhp = {
 	.niter = 50,
 	.niter_success = 16,
-	.T = 0.01,
+	.T = 0.5,
 	.stepsize = 0.01,
 	.step = {.interval = 5},
 };
 
 /**
+ * For the variations of the current layout:
+ * only swapping small branches (mixed with jiggling), so that the arrangement remains similar.
+ */
+const BasinHoppingParams view_bhp = {
+	.niter = 50,
+	.niter_success = 16,
+	.T = 0,
+	.stepsize = 0.01,
+	.step = {.interval = 5},
+	.branch_max = 8,
+	.mixed = true,
+};
+
+/**
  * Run Basin-hopping for each of the randomly generated layouts.
  */
-OptimizeResult solve_global(const vector<vector<double>> &initial_vectors, const ConstraintList &cons) {
+OptimizeResult solve_global(const vector<vector<double>> &initial_vectors, const Minimizer &minimizer, const Hierarchy *hierarchy) {
 	double best_s = MAX_SHEET_SIZE;
 	OptimizeResult best_result = {.success = false};
 	bool interrupted = false;
@@ -49,7 +65,7 @@ OptimizeResult solve_global(const vector<vector<double>> &initial_vectors, const
 	for(int i = 0; i < size; i++) {
 		if(interrupted) continue;
 		const auto &vec = initial_vectors[i];
-		auto result = basin_hopping(vec, cons, i + 1, bhp, best_s, interrupted);
+		auto result = basin_hopping(vec, minimizer, hierarchy, i + 1, random_bhp, best_s, interrupted);
 		if(result.success) {
 			auto s = get_scale(result.x);
 #pragma omp critical
@@ -68,11 +84,7 @@ OptimizeResult solve_global(const vector<vector<double>> &initial_vectors, const
  * Print welcome message to indicate that the WASM is ready.
  */
 void init() {
-	int major;
-	int minor;
-	int bugfix;
-	nlopt_version(&major, &minor, &bugfix);
-	cout << "NLopt version: " << major << "." << minor << "." << bugfix << endl;
+	cout << "Optimizer ready" << endl;
 }
 
 /**
@@ -89,7 +101,9 @@ vector<int> solve(const emscripten::val &data, const unsigned int seed) {
 
 	Problem problem(data);
 	Hierarchy &main = problem.hierarchies.back();
-	auto cons = main.generate_constraints();
+	Minimizer minimizer = [&main](const vector<double> &x) {
+		return Relaxer(&main).solve(x);
+	};
 
 	OptimizeResult sol;
 	bool useView = data["useView"].as<bool>();
@@ -99,17 +113,18 @@ vector<int> solve(const emscripten::val &data, const unsigned int seed) {
 		if(useBH) {
 			cout << R"({"event": "cont", "data": [0, 0, 0]})" << endl;
 			bool interrupted = false;
-			sol = basin_hopping(x0, cons, 1, bhp, MAX_SHEET_SIZE, interrupted);
+			sol = basin_hopping(x0, minimizer, &main, 1, view_bhp, MAX_SHEET_SIZE, interrupted);
 		} else {
 			cout << R"({"event": "pack", "data": 0})" << endl;
-			sol = pack(x0, cons, [](int step) {
+			auto report = [](int step) {
 				cout << R"({"event": "pack", "data": )" << step << "}" << endl;
-			});
+			};
+			sol = Relaxer(&main).solve(x0, report);
 		}
 	} else {
 		int random = data["random"].as<int>();
 		auto initial_vectors = generate_candidate(random, problem.hierarchies);
-		sol = solve_global(initial_vectors, cons);
+		sol = solve_global(initial_vectors, minimizer, &main);
 	}
 
 	if(sol.success) {
