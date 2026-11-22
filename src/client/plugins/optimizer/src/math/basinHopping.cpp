@@ -2,7 +2,6 @@
 #include "basinHopping.h"
 #include "global/interrupt.h"
 #include "scale.h"
-#include "solver.h"
 
 #include <emscripten.h>
 #include <iostream>
@@ -35,6 +34,86 @@ class Storage {
 };
 
 /**
+ * Swapping of branches of the tree.
+ *
+ * For a node with at least two branches containing flaps,
+ * two of the branches are picked and their flaps are swapped as groups,
+ * i.e. each group is translated so that its centroid goes to that of the other group,
+ * keeping the arrangements within the branches.
+ * This keeps the layout consistent with the tree structure,
+ * unlike swapping two arbitrary flaps (which mostly produces nonsense,
+ * and was clearly less effective in our experiments).
+ */
+class BranchSwapper {
+  public:
+	/** `max_flaps`: only consider the nodes with at most this many flaps below (0 for unlimited). */
+	BranchSwapper(const Hierarchy *hierarchy, const int max_flaps) {
+		const Tree *tree = hierarchy->tree;
+		if(!tree) return;
+		const auto &flaps = hierarchy->flaps;
+		const int size = tree->size();
+
+		// The branches of each node, as lists of flap indices
+		vector<vector<int>> below(size); // flaps below each node
+		for(int k = 0; k < (int)flaps.size(); k++) {
+			int node = tree->index_of(flaps[k].id);
+			if(node < 0) return; // Inconsistent; disable
+			while(node >= 0) {
+				below[node].push_back(k);
+				node = tree->parent(node);
+			}
+		}
+		vector<vector<int>> children(size);
+		for(int node = 0; node < size; node++) {
+			const int p = tree->parent(node);
+			if(p >= 0 && !below[node].empty()) children[p].push_back(node);
+		}
+		for(int node = 0; node < size; node++) {
+			if(children[node].size() < 2) continue;
+			if(max_flaps > 0 && (int)below[node].size() > max_flaps) continue;
+			vector<vector<int>> groups;
+			for(const int c: children[node]) groups.push_back(below[c]);
+			candidates.push_back(std::move(groups));
+		}
+	}
+
+	bool empty() const { return candidates.empty(); }
+
+	void swap_random(vector<double> &x) const {
+		const auto &groups = candidates[rand() % candidates.size()];
+		const int count = (int)groups.size();
+		const int a = rand() % count;
+		int b = rand() % (count - 1);
+		if(b >= a) b++;
+		double ax, ay, bx, by;
+		centroid(x, groups[a], ax, ay);
+		centroid(x, groups[b], bx, by);
+		translate(x, groups[a], bx - ax, by - ay);
+		translate(x, groups[b], ax - bx, ay - by);
+	}
+
+  private:
+	vector<vector<vector<int>>> candidates;
+
+	static void centroid(const vector<double> &x, const vector<int> &group, double &cx, double &cy) {
+		cx = cy = 0;
+		for(const int k: group) {
+			cx += x[k * 2];
+			cy += x[k * 2 + 1];
+		}
+		cx /= group.size();
+		cy /= group.size();
+	}
+
+	static void translate(vector<double> &x, const vector<int> &group, const double dx, const double dy) {
+		for(const int k: group) {
+			x[k * 2] += dx;
+			x[k * 2 + 1] += dy;
+		}
+	}
+};
+
+/**
  * Add a random displacement of maximum size `stepsize` to each coordinate
  * (except for the last one).
  *
@@ -64,6 +143,29 @@ class RandomDisplacement {
 };
 
 /**
+ * The perturbation of each step: swapping branches, jiggling, or alternating randomly between the two.
+ *
+ * Jiggling alone (as in SciPy) turns out to be nearly useless here,
+ * as the local solver almost always brings the layout back to the same local optimum.
+ */
+class Perturbation {
+  public:
+	Perturbation(RandomDisplacement *jiggle, const BranchSwapper *branches, const bool mixed)
+		: jiggle(jiggle), branches(branches), mixed(mixed) {}
+
+	void perturb(vector<double> &x) const {
+		const bool swap = mixed ? rand() % 2 : true;
+		if(swap && !branches->empty()) branches->swap_random(x);
+		else jiggle->displace(x);
+	}
+
+  private:
+	RandomDisplacement *jiggle;
+	const BranchSwapper *branches;
+	const bool mixed;
+};
+
+/**
  * Class to implement adaptive stepsize.
  *
  * This class wraps the step taking class and modifies the stepsize to
@@ -71,14 +173,14 @@ class RandomDisplacement {
  */
 class AdaptiveStepSize {
   public:
-	AdaptiveStepSize(RandomDisplacement *takeStep, const AdaptiveStepSizeParam params)
-		: takeStep(takeStep), params(params) {}
+	AdaptiveStepSize(RandomDisplacement *takeStep, const Perturbation *perturbation, const AdaptiveStepSizeParam params)
+		: takeStep(takeStep), perturbation(perturbation), params(params) {}
 
 	vector<double> take_step(vector<double> x) { // copy here
 		nstep++;
 		nstep_tot++;
 		if(nstep % params.interval == 0) adjust_step_size();
-		takeStep->displace(x);
+		perturbation->perturb(x);
 		return x;
 	}
 
@@ -89,6 +191,7 @@ class AdaptiveStepSize {
 
   private:
 	RandomDisplacement *takeStep;
+	const Perturbation *perturbation;
 	AdaptiveStepSizeParam params;
 	int nstep{0};
 	int nstep_tot{0};
@@ -107,33 +210,17 @@ class AdaptiveStepSize {
 	}
 };
 
-using mfunc = OptimizeResult (*)(vector<double>, const ConstraintList &, cfunc);
-
 /**
- * Wrap a minimizer function as a minimizer class.
- */
-class MinimizerWrapper {
-  public:
-	MinimizerWrapper(mfunc minimizer, const ConstraintList *cons)
-		: minimizer(minimizer), cons(cons) {}
-
-	OptimizeResult operator()(vector<double> &x) {
-		return (*minimizer)(x, *cons, nullptr);
-	}
-
-  private:
-	mfunc minimizer;
-	const ConstraintList *cons;
-};
-
-/**
- * Metropolis acceptance criterion.
+ * Metropolis acceptance criterion, with the energy being the sheet size (in grid units).
+ *
+ * The original version (as in SciPy) measured the energy by `fun = -1 / size` instead,
+ * in which a temperature such as 0.01 accepts practically every step,
+ * as the differences of `fun` are of the order 1e-4.
  */
 class Metropolis {
   public:
-	Metropolis(const double T) {
-		beta = T != 0 ? 1.0 / T : numeric_limits<double>::infinity();
-	}
+	/** The temperature `T` is in grid units; 0 means accepting improvements only. */
+	Metropolis(const double T): T(T) {}
 
 	/**
 	 * Assuming the local search underlying res_new was successful:
@@ -142,14 +229,15 @@ class Metropolis {
 	 * less likely for larger differences.
 	 */
 	bool accept_reject(const OptimizeResult &res_new, const OptimizeResult &res_old) const {
-		auto prod = -(res_new.fun - res_old.fun) * beta;
+		const double delta = 1 / res_old.fun - 1 / res_new.fun; // size_new - size_old
+		const double prod = T > 0 ? -delta / T : (delta > 0 ? -INFINITY : 0);
 		auto w = exp(min(0.0, prod));
 		auto rand = random01();
 		return w >= rand && (res_new.success || !res_old.success);
 	}
 
   private:
-	double beta;
+	double T;
 };
 
 /**
@@ -157,7 +245,7 @@ class Metropolis {
  */
 class BasinHoppingRunner {
   public:
-	BasinHoppingRunner(vector<double> &x0, MinimizerWrapper *minimizer, AdaptiveStepSize *step_taking, Metropolis *accept_test)
+	BasinHoppingRunner(vector<double> &x0, const Minimizer *minimizer, AdaptiveStepSize *step_taking, Metropolis *accept_test)
 		: minimizer(minimizer), step_taking(step_taking), accept_test(accept_test), res() {
 		auto minres = (*minimizer)(x0);
 		if(!minres.success) cout << "Minimize failed" << endl;
@@ -191,7 +279,7 @@ class BasinHoppingRunner {
 	double energy;
 	OptimizeResult incumbent_minres;
 	vector<double> x;
-	MinimizerWrapper *minimizer;
+	const Minimizer *minimizer;
 	AdaptiveStepSize *step_taking;
 	Metropolis *accept_test;
 
@@ -219,13 +307,14 @@ class BasinHoppingRunner {
 	}
 };
 
-OptimizeResult basin_hopping(vector<double> x0, const ConstraintList &cons, const int trials, const BasinHoppingParams &params, const double best_s, bool &interrupted) {
+OptimizeResult basin_hopping(vector<double> x0, const Minimizer &minimizer, const Hierarchy *hierarchy, const int trials, const BasinHoppingParams &params, const double best_s, bool &interrupted) {
 	// set up
-	auto wrapped_minimizer = MinimizerWrapper(&pack, &cons);
+	auto branches = BranchSwapper(hierarchy, params.branch_max);
 	auto displacer = RandomDisplacement(params.stepsize);
-	auto take_step = AdaptiveStepSize(&displacer, params.step);
+	auto perturbation = Perturbation(&displacer, &branches, params.mixed);
+	auto take_step = AdaptiveStepSize(&displacer, &perturbation, params.step);
 	auto metropolis = Metropolis(params.T);
-	auto bh = BasinHoppingRunner(x0, &wrapped_minimizer, &take_step, &metropolis);
+	auto bh = BasinHoppingRunner(x0, &minimizer, &take_step, &metropolis);
 
 	// start main iteration loop
 	int count = 0;

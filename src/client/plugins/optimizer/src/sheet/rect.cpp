@@ -4,34 +4,24 @@
 
 Rect *Rect::instance = nullptr;
 
-class RectBounds: public ScalarConstraint {
-  public:
-	RectBounds(const int i, const int dim)
-		: ScalarConstraint(Type::inequality), i(i), dim(dim) {}
-
-  protected:
-	const int i;
-	const int dim;
-
-	double constraint(const double *x, double *grad) const override {
-		if(grad) {
-			reset(grad, dim);
-			grad[i] = 1;
-		}
-		return x[i] + dim * x[Shared::last] - 1;
-	}
-};
-
-void Rect::add_bounds(ConstraintList &cons, const vector<Flap> &flaps) const {
-	for(int i = 0; i < Shared::flap_count; i++) {
-		const auto &flap = flaps[i];
-		if(flap.width != 0) {
-			cons.emplace_back(make_unique<RectBounds>(i * 2, flap.width));
-		}
-		if(flap.height != 0) {
-			cons.emplace_back(make_unique<RectBounds>(i * 2 + 1, flap.height));
+double Rect::bound_penalty(const double *x, const double m, const vector<Flap> &flaps, double *grad) const {
+	double e = 0;
+	for(int i = 0; i < (int)flaps.size(); i++) {
+		const int size[2] = {flaps[i].width, flaps[i].height};
+		for(int k = 0; k < 2; k++) {
+			const int n = i * 2 + k;
+			const double lo = -x[n];
+			const double hi = x[n] + size[k] * m - 1;
+			if(lo > 0) {
+				e += lo * lo;
+				grad[n] -= 2 * lo;
+			} else if(hi > 0) {
+				e += hi * hi;
+				grad[n] += 2 * hi;
+			}
 		}
 	}
+	return e;
 }
 
 int Rect::ceil_size(const double size) const {

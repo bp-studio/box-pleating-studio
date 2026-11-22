@@ -13,7 +13,7 @@ class Rect: public Sheet {
 	Rect(const Rect &) = delete;
 	Rect &operator=(const Rect &) = delete;
 
-	void add_bounds(ConstraintList &cons, const vector<Flap> &flaps) const override;
+	double bound_penalty(const double *x, const double m, const vector<Flap> &flaps, double *grad) const override;
 
 	int size_step() const override { return 1; }
 	int ceil_size(const double size) const override;

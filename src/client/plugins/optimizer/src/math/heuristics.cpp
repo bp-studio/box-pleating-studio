@@ -1,8 +1,8 @@
 
 #include "heuristics.h"
 #include "global/interrupt.h"
+#include "relax.h"
 #include "scale.h"
-#include "solver.h"
 
 #include <algorithm>
 #include <emscripten.h>
@@ -87,14 +87,9 @@ class GenerateContext {
   public:
 	GenerateContext(int total): total(total) {}
 
-	// We need the following because ConstraintList is holding unique_ptr
-	GenerateContext(const GenerateContext &) = delete;
-	GenerateContext &operator=(const GenerateContext &) = delete;
-
 	void set_hierarchy(const Hierarchy *h) {
 		hierarchy = h;
-		Shared::setup(h->flaps.size()); // Next line depends on this
-		constraints = h->generate_constraints();
+		Shared::setup(h->flaps.size());
 	}
 
 	void callback() {
@@ -107,7 +102,6 @@ class GenerateContext {
 
 	const Hierarchy *hierarchy;
 	bool interrupted{false};
-	ConstraintList constraints;
 
   private:
 	int total;
@@ -136,7 +130,7 @@ VecList generate_candidate(const int target, GenerateContext &context, const vec
 	while(vectors.size() < target) {
 		auto vec = generate_random_candidate(context.hierarchy, circles);
 		if(!context.interrupted) {
-			auto result = pack(vec, context.constraints, nullptr);
+			auto result = Relaxer(context.hierarchy).solve(vec);
 			if(!result.success) continue;
 			vec = result.x;
 			if(check_interrupt()) context.interrupted = true;
