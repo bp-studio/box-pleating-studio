@@ -56,26 +56,30 @@ export namespace ZoomController {
 		_zooming = false;
 	}
 
+	/**
+	 * @param center The zooming center relative to the canvas. If omitted,
+	 * the center of the pane of the sheet is used.
+	 */
 	export function $zoom(zoom: number, sheet: Sheet, center?: IPoint): void {
 		// Precondition checks
 		if(zoom < FULL_ZOOM) zoom = FULL_ZOOM;
 		if(sheet.zoom == zoom) return;
 
-		// If the zooming center is not given, use the center of the canvas.
-		center ||= {
-			x: display.canvas.clientWidth / 2,
-			y: display.canvas.clientHeight / 2,
-		};
+		// The zooming center relative to the pane
+		const pane = sheet.$pane;
+		const c = center ?
+			{ x: center.x - pane.x, y: center.y - pane.y } :
+			{ x: pane.width / 2, y: pane.height / 2 };
 
 		// Find the coordinates of the zooming center
-		const oldScale = ProjectService.scale.value;
+		const oldScale = sheet.$scale;
 		const point = {
-			x: sheet.$scroll.x + center.x - MARGIN,
-			y: sheet.$scroll.y + center.y - MARGIN,
+			x: sheet.$scroll.x + c.x - MARGIN,
+			y: sheet.$scroll.y + c.y - MARGIN,
 		};
 
 		sheet.$zoom = zoom; // This will cause the scale to change
-		const newScale = ProjectService.scale.value;
+		const newScale = sheet.$scale;
 
 		// We have to do this first, or there might not be scrollbars to scroll
 		// at all.
@@ -83,14 +87,14 @@ export namespace ZoomController {
 
 		// Calculate the scrolling position and complete the scrolling
 		sheet.$scroll = display.scrollView.$scrollTo(
-			point.x * newScale / oldScale + MARGIN - center.x,
-			point.y * newScale / oldScale + MARGIN - center.y
+			point.x * newScale / oldScale + MARGIN - c.x,
+			point.y * newScale / oldScale + MARGIN - c.y,
+			sheet
 		);
 	}
 
-	export function $wheel(event: WheelEvent): void {
-		const sheet = ProjectService.sheet.value;
-		if(!sheet) return;
+	/** Zoom the given sheet (the one under the cursor) by the wheel. */
+	export function $wheel(event: WheelEvent, sheet: Sheet): void {
 		Analytics.input("zoom", "wheel", true);
 		const steps = Math.round(sheet.zoom * event.deltaY / DELTA_SCALE);
 		$zoom(

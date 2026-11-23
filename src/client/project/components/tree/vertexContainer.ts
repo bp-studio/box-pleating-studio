@@ -10,7 +10,7 @@ import { MAX_VERTICES } from "shared/types/constants";
 import { collectSubtrees, placeSubtree } from "./clipboard";
 
 import type { TransformationMatrix } from "shared/types/geometry";
-import type { IEditor, TransformTarget } from "../sheet";
+import type { IEditor, TransformTarget } from "../sheetUtil";
 import type { UpdateModel } from "core/service/updateModel";
 import type { JEdit, JFlap, JTree, JVertex, NodeId } from "shared/json";
 import type { Subtree } from "./clipboard";

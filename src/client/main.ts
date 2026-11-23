@@ -11,6 +11,7 @@ import { parseEdges, parseFlaps } from "shared/utils/treeString";
 import type { IDragController } from "./controllers/dragController";
 import type { ISelectionController } from "./controllers/selectionController";
 import type HistoryManager from "./project/changes/history";
+import type { DesignMode } from "shared/json";
 
 export const projects = ProjectController;
 export const drag: IDragController = DragController;
@@ -37,8 +38,9 @@ export const setInteractive = display.$setInteractive;
 export const nextTick = display.appNextTick;
 
 /** Used for Playwright testing. */
-export function resolveCoordinate(p: IPoint): IPoint {
-	const sheet = ProjectService.sheet.value;
+export function resolveCoordinate(p: IPoint, mode?: DesignMode): IPoint {
+	const design = ProjectService.project.value?.design;
+	const sheet = mode ? design?.[mode].$sheet : ProjectService.sheet.value;
 	if(!sheet) return { x: NaN, y: NaN };
 	const rect = display.canvas.getBoundingClientRect();
 	const global = sheet.$view.toGlobal(p);

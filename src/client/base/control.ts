@@ -22,6 +22,9 @@ export abstract class Control extends View implements ITagObject {
 	public abstract readonly $tag: string;
 	public readonly $project: Project;
 
+	/** The {@link Sheet} on which this control lives. */
+	public readonly $sheet: Sheet;
+
 	/**
 	 * Return the type string of this object.
 	 *
@@ -41,6 +44,15 @@ export abstract class Control extends View implements ITagObject {
 	private readonly _selected = shallowRef(false);
 	private readonly _hovered = shallowRef(false);
 
+	/** Whether the counterpart (see {@link $getDual}) is hovered. */
+	private readonly _dualHovered = shallowRef(false);
+
+	/** Whether the counterpart (see {@link $getDual}) is selected. */
+	private readonly _dualSelected = shallowRef(false);
+
+	/** The counterpart that is highlighted because of the hovering of self. */
+	private _highlightedDual: Control | undefined;
+
 	/** The cursor style to use when the object is selected. */
 	public $selectedCursor: string = "move";
 
@@ -50,9 +62,13 @@ export abstract class Control extends View implements ITagObject {
 	constructor(sheet: Sheet) {
 		super();
 		this.$project = sheet.$project;
+		this.$sheet = sheet;
 
 		sheet.$controls.add(this);
-		this._onDestruct(() => sheet.$controls.delete(this));
+		this._onDestruct(() => {
+			sheet.$controls.delete(this);
+			this._setHovered(false);
+		});
 	}
 
 	/**
@@ -68,6 +84,20 @@ export abstract class Control extends View implements ITagObject {
 	public set $selected(v: boolean) {
 		if(this._hitObject) this._hitObject.cursor = v ? this.$selectedCursor : "pointer";
 		this._selected.value = v;
+	}
+
+	/**
+	 * Whether self is drawn as selected, that is, self is selected, or its
+	 * counterpart is selected when the panes are split (in which case both
+	 * are shown). Only the former counts as a selection for the operations.
+	 */
+	public get $appearsSelected(): boolean {
+		return this._selected.value || this._dualSelected.value;
+	}
+
+	/** See {@link $appearsSelected}, managed by {@link SelectionController}. */
+	public $setDualSelected(v: boolean): void {
+		this._dualSelected.value = v;
 	}
 
 	/** Whether self can be selected together with another {@link Control}. */
@@ -90,12 +120,39 @@ export abstract class Control extends View implements ITagObject {
 		object.eventMode = "static";
 		object.cursor = "pointer";
 		if(hitArea) object.hitArea = hitArea;
-		object.on("mouseenter", () => this._hovered.value = true);
-		object.on("mouseleave", () => this._hovered.value = false);
+		object.on("mouseenter", () => this._setHovered(true));
+		object.on("mouseleave", () => this._setHovered(false));
 		object.on("mousedown", () => display.canvas.style.cursor = this.$selectedCursor);
 	}
 
+	/**
+	 * Whether self is hovered, or its counterpart is hovered when the panes
+	 * are split (in which case both are shown).
+	 */
 	protected get $hovered(): boolean {
-		return this._hovered.value;
+		return this._hovered.value || this._dualHovered.value;
+	}
+
+	/**
+	 * The counterpart of self in the other view, if any.
+	 * The mapping is the same as that of "go to dual".
+	 */
+	public $getDual(): Control | undefined {
+		return undefined;
+	}
+
+	private _setHovered(hovered: boolean): void {
+		this._hovered.value = hovered;
+
+		// The counterpart could have changed, so we always reset it first.
+		if(this._highlightedDual) {
+			this._highlightedDual._dualHovered.value = false;
+			this._highlightedDual = undefined;
+		}
+		if(!hovered || !this.$project.design.split) return;
+		const dual = this.$getDual();
+		if(!dual) return;
+		dual._dualHovered.value = true;
+		this._highlightedDual = dual;
 	}
 }

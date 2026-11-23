@@ -20,6 +20,7 @@ export const DEFAULT_HOTKEY: KeyStore = {
 	v: {
 		t: "1",
 		l: "2",
+		s: "3",
 		zi: "X",
 		zo: "Z",
 	},
@@ -115,12 +116,25 @@ function loadSettings(settingString: string | null): void {
 
 /** Migrate the settings saved by the older versions. */
 function migrateSettings(
-	saved: { tools?: { CP?: Record<string, unknown> } } | null
+	saved: {
+		tools?: { CP?: Record<string, unknown> };
+		hotkey?: KeyStore;
+	} | null
 ): void {
 	// v0.8: The option of auxiliary lines is replaced by the hinge option.
 	const cp = saved?.tools?.CP;
 	if(cp && "useAuxiliary" in cp && !("hinge" in cp)) {
 		cp.hinge = cp.useAuxiliary ? "auxiliary" : "valley";
+	}
+
+	// v0.9: New hotkey for the split view. If its default key is already
+	// assigned to another command by the user, leave the new one unassigned.
+	const hotkey = saved?.hotkey;
+	if(hotkey?.v && !("s" in hotkey.v)) {
+		const used = Object.values(hotkey).some(
+			commands => Object.values(commands).includes(DEFAULT_HOTKEY.v.s)
+		);
+		if(used) hotkey.v.s = "";
 	}
 }
 

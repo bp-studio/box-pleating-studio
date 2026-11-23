@@ -3,7 +3,6 @@ import { shallowRef } from "vue";
 
 import { Layer } from "client/shared/layers";
 import { drawContours, drawLines, fillContours } from "client/utils/contourUtil";
-import ProjectService from "client/services/projectService";
 import { Label } from "client/utils/label";
 import { Independent } from "client/base/independent";
 import { Direction, quadrantNumber } from "shared/types/direction";
@@ -90,7 +89,7 @@ export class Flap extends Independent
 
 		const layers = sheet.$layers;
 		this._dots = this.$addRootObject(
-			new ScaledSmoothGraphics(), layers[Layer.dot]
+			new ScaledSmoothGraphics(sheet), layers[Layer.dot]
 		);
 
 		this._shade = this.$addRootObject(new Graphics(), layers[Layer.shade]);
@@ -98,7 +97,7 @@ export class Flap extends Independent
 			new SmoothGraphics(), layers[Layer.ridge]
 		);
 		this._circle = this.$addRootObject(
-			new ScaledSmoothGraphics(), layers[Layer.hinge]
+			new ScaledSmoothGraphics(sheet), layers[Layer.hinge]
 		);
 		this._hinge = this.$addRootObject(
 			new SmoothGraphics(), layers[Layer.hinge]
@@ -196,6 +195,10 @@ export class Flap extends Independent
 		return c instanceof Flap;
 	}
 
+	public override $getDual(): Control {
+		return this.$vertex;
+	}
+
 	public override $constrainBy(v: IPoint): IPoint {
 		return constrainFlap(
 			p => this._sheet.grid.$constrain(p),
@@ -275,9 +278,9 @@ export class Flap extends Independent
 	}
 
 	public $drawDot(graphics: SmoothGraphicsLike): void {
-		const s = ProjectService.scale.value;
+		const s = this.$sheet.$scale;
 		const size =
-			style.dot.size * ProjectService.shrink.value ** style.dot.exp;
+			style.dot.size * this.$sheet.$shrink ** style.dot.exp;
 		const { width: w, height: h } = this._drawParams;
 		const pts = getDots(this._drawParams, w, h);
 		graphics.clear();
@@ -292,7 +295,7 @@ export class Flap extends Independent
 	}
 
 	private _drawShade(): void {
-		if(this.$selected) this._shade.alpha = style.shade.alpha;
+		if(this.$appearsSelected) this._shade.alpha = style.shade.alpha;
 		else if(this.$hovered) this._shade.alpha = style.shade.hover;
 		else this._shade.alpha = 0;
 	}
@@ -307,7 +310,7 @@ export class Flap extends Independent
 	}
 
 	private _draw(): void {
-		const sh = ProjectService.shrink.value;
+		const sh = this.$sheet.$shrink;
 		const hingeColor = style.hinge.color;
 		this._shade.clear();
 		fillContours(this._shade, this.$graphics.contours, hingeColor);

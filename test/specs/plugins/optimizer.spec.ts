@@ -107,7 +107,7 @@ describe("Optimizer", () => {
 
 	// This is the template for examine issues. Uncomment to use it.
 
-	// eslint-disable-next-line vitest/no-commented-out-tests
+	// eslint-disable-next-line rstest/no-commented-out-tests
 	// it("test", async () => {
 	// 	const instance = await optimizer({ checkInterrupt: () => false });
 	// 	const bridge = new Bridge(instance);

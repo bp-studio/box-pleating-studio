@@ -1,4 +1,4 @@
-import { computed, shallowReactive, watch } from "vue";
+import { computed, shallowReactive, watch, watchEffect } from "vue";
 import { Graphics, Rectangle } from "pixi.js";
 
 import { Draggable } from "client/base/draggable";
@@ -8,6 +8,7 @@ import ProjectService from "client/services/projectService";
 import { CursorController } from "./cursorController";
 import { Independent } from "client/base/independent";
 import Analytics from "app/services/analyticsService";
+import { clampToPane } from "client/project/components/sheetUtil";
 
 import type { MTEvent } from "./share";
 import type { Control } from "client/base/control";
@@ -87,6 +88,29 @@ export namespace SelectionController {
 				if(c.$selected) selections.push(c);
 			}
 		});
+
+		watchEffect(syncDualSelections);
+	}
+
+	/** The counterparts drawn as selected, see {@link syncDualSelections}. */
+	let dualSelections: Control[] = [];
+
+	/**
+	 * When the panes are split, the counterparts (see {@link Control.$getDual})
+	 * of the selected {@link Control}s are drawn as selected as well.
+	 * This also applies during drag-selection, as the selections are updated
+	 * along the way.
+	 */
+	function syncDualSelections(): void {
+		for(const c of dualSelections) c.$setDualSelected(false);
+		dualSelections = [];
+		if(!ProjectService.project.value?.design.split) return;
+		for(const c of selections) {
+			const dual = c.$getDual();
+			if(!dual) continue;
+			dual.$setDualSelected(true);
+			dualSelections.push(dual);
+		}
 	}
 
 	export const selections: Control[] = shallowReactive([]);
@@ -104,6 +128,22 @@ export namespace SelectionController {
 		});
 		selections.length = 0;
 		if(except?.$selected) selections.push(except);
+	}
+
+	/**
+	 * Replace the selections by their counterparts (see
+	 * {@link Control.$getDual}), which are already drawn as selected when the
+	 * panes are split. This happens when the user moves on to the other pane,
+	 * so that the counterparts can be dragged together right away.
+	 */
+	export function $selectDuals(): void {
+		const duals = new Set<Control>();
+		for(const c of selections) {
+			const dual = c.$getDual();
+			if(dual) duals.add(dual);
+		}
+		clear();
+		for(const dual of duals) trySelect(dual);
 	}
 
 	export function selectAll(): void {
@@ -229,10 +269,18 @@ export namespace SelectionController {
 			);
 		}
 
-		drawRect(downPoint, point);
+		// The rectangle is drawn only in the pane where it starts. Like the
+		// part beyond the canvas, the part beyond the pane still selects the
+		// objects there, so that those near the edges can be selected easily.
+		// It is drawn one pixel beyond the pane, so that its border is hidden
+		// (under the divider), showing that it continues beyond the pane.
+		const { x, y, width, height } = sheet.$pane;
+		const drawArea =
+			{ x: x - 1, y: y - 1, width: width + 2, height: height + 2 };
+		drawRect(getRect(downPoint, clampToPane(drawArea, point)));
 
 		// Calculate the corresponding coordinates of the rectangle.
-		const bounds = view.getBounds();
+		const bounds = getRect(downPoint, point);
 		const matrix = sheet.$view.localTransform;
 		const pt = matrix.applyInverse({ x: bounds.left, y: bounds.bottom });
 		const rect = new Rectangle(
@@ -250,18 +298,23 @@ export namespace SelectionController {
 		return true;
 	}
 
-	/** Draws the rectangle */
-	function drawRect(downPoint: IPoint, point: IPoint): void {
+	/** The rectangle (on the canvas) spanned by the two points. */
+	function getRect(downPoint: IPoint, point: IPoint): Rectangle {
 		let w = Math.abs(downPoint.x - point.x);
 		let h = Math.abs(downPoint.y - point.y);
 		if(w < MIN_WIDTH) w = MIN_WIDTH;
 		if(h < MIN_WIDTH) h = MIN_WIDTH;
+		return new Rectangle(
+			Math.min(downPoint.x, point.x),
+			Math.min(downPoint.y, point.y),
+			w, h
+		);
+	}
+
+	/** Draws the rectangle */
+	function drawRect(rect: Rectangle): void {
 		view.clear()
-			.rect(
-				Math.min(downPoint.x, point.x),
-				Math.min(downPoint.y, point.y),
-				w, h
-			)
+			.rect(rect.x, rect.y, rect.width, rect.height)
 			.fill({ color: COLOR, alpha: ALPHA })
 			.stroke({ width: 1, color: COLOR });
 	}

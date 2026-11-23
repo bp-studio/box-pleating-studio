@@ -107,7 +107,8 @@
 		},
 		"view": {
 			"tree": "Cấu trúc cây",
-			"layout": "Bố cục"
+			"layout": "Bố cục",
+			"split": "Xem song song"
 		},
 		"tab": {
 			"clone": "Nhân bản",

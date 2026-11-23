@@ -75,7 +75,8 @@ export namespace Interaction {
 		};
 
 		display.$on("mousemove", e => {
-			const sheet = ProjectService.sheet.value;
+			const design = ProjectService.project.value?.design;
+			const sheet = design?.$sheetAt(e.global);
 			if(!sheet) return;
 			const local = sheet.$view.toLocal(e.global);
 			mouseCoordinates.value = {
@@ -144,9 +145,24 @@ export namespace Interaction {
 		DragController.$dragEnd();
 	}
 
+	/**
+	 * When the panes are split, interacting with a pane makes it active.
+	 * This doesn't apply to touches beyond the first one, which are for
+	 * scrolling and zooming the pane of the first touch.
+	 */
+	function focusPane(event: MTEvent): void {
+		const design = ProjectService.project.value!.design;
+		if($isTouch(event) && event.touches.length > 1) return;
+		const target = design.$sheetAt($getEventCenter(event));
+		if(target == design.sheet) return;
+		// Carry over the selections, as they are mirrored in the other pane
+		SelectionController.$selectDuals();
+		design.$focus(target.$tag);
+	}
+
 	function pointerDown(event: MTEvent): void {
-		const sheet = ProjectService.sheet.value;
-		if(!sheet) return;
+		if(!ProjectService.project.value) return;
+		focusPane(event);
 
 		const el = document.activeElement;
 		if(el instanceof HTMLElement) el.blur();
@@ -261,8 +277,12 @@ export namespace Interaction {
 
 	function wheel(event: WheelEvent): void {
 		event.preventDefault();
-		if(event.ctrlKey || event.metaKey) ZoomController.$wheel(event);
-		else display.scrollView.$wheel(event);
+		// The pane under the cursor, which is not necessarily the active one
+		const design = ProjectService.project.value?.design;
+		if(!design) return;
+		const sheet = design.$sheetAt({ x: event.offsetX, y: event.offsetY });
+		if(event.ctrlKey || event.metaKey) ZoomController.$wheel(event, sheet);
+		else display.scrollView.$wheel(event, sheet);
 	}
 
 	function initScroll(event: MTEvent, method: string): void {

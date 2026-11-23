@@ -1,10 +1,8 @@
 import { Container, Text } from "pixi.js";
 
-import ProjectService from "client/services/projectService";
 import { MARGIN, LABEL_MARGIN } from "client/shared/constant";
 import { Direction } from "shared/types/direction";
 import { style } from "client/services/styleService";
-import { display } from "client/screen/display";
 
 import type { Control } from "client/base/control";
 import type { Grid } from "client/project/components/grid/grid";
@@ -107,11 +105,11 @@ export class Label extends Container {
 	/** Setup the position of the label. */
 	private _positioning(x: number, y: number, direction?: Direction): void {
 		// Rough positioning
-		const s = ProjectService.scale.value;
+		const s = this._sheet.$scale;
 		this.scale = { x: 1 / s / SMOOTHNESS, y: -1 / s / SMOOTHNESS };
 		this.x = x;
 		this.y = y;
-		const factor = ProjectService.getSmoothShrinkFactor();
+		const factor = this._sheet.$smoothShrink;
 		this._label.scale.set(factor);
 		this._glow.scale.set(factor);
 
@@ -148,7 +146,7 @@ export class Label extends Container {
 		const right = (x - sheetWidth) * s +
 			(innerBounds.right * factor - pivot.x) / SMOOTHNESS;
 		const horMargin =
-			Math.max((display.viewport.width - sheetWidth * s) / 2, MARGIN);
+			Math.max((this._sheet.$pane.width - sheetWidth * s) / 2, MARGIN);
 		const leftOverflow = left + horMargin - LABEL_MARGIN;
 		const rightOverflow = right - horMargin + LABEL_MARGIN;
 		if(rightOverflow > 0) pivot.x += rightOverflow * SMOOTHNESS;

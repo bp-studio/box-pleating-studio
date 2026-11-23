@@ -107,7 +107,8 @@
 		},
 		"view": {
 			"tree": "树状结构",
-			"layout": "布局"
+			"layout": "布局",
+			"split": "并排显示"
 		},
 		"tab": {
 			"clone": "复制",

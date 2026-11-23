@@ -3,7 +3,6 @@ import { Graphics, SmoothGraphics } from "pixi.js";
 import { Layer } from "client/shared/layers";
 import { Control } from "client/base/control";
 import { drawContours, drawLines, fillContours } from "client/utils/contourUtil";
-import ProjectService from "client/services/projectService";
 import { style } from "client/services/styleService";
 
 import type { GraphicsData } from "core/service/updateModel";
@@ -75,6 +74,10 @@ export class River extends Control {
 		this._layout.$goToDual(this);
 	}
 
+	public override $getDual(): Control {
+		return this.$edge;
+	}
+
 	public delete(): Promise<void> {
 		return this.$edge.deleteAndMerge();
 	}
@@ -89,7 +92,7 @@ export class River extends Control {
 	}
 
 	private _drawShade(): void {
-		if(this.$selected) this._shade.alpha = style.shade.alpha;
+		if(this.$appearsSelected) this._shade.alpha = style.shade.alpha;
 		else if(this.$hovered) this._shade.alpha = style.shade.hover;
 		else this._shade.alpha = 0;
 	}
@@ -99,7 +102,7 @@ export class River extends Control {
 		this._shade.clear();
 		fillContours(this._shade, this.$graphics.contours, color);
 
-		const sh = ProjectService.shrink.value;
+		const sh = this.$sheet.$shrink;
 		const hinge = { width: width * sh, color };
 
 		// Uncomment the next line for debugging

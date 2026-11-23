@@ -4,6 +4,7 @@ import Settings from "./settingService";
 import Studio from "./studioService";
 import HotkeyService from "./hotkeyService";
 import Analytics from "./analyticsService";
+import { canSplit } from "app/misc/canSplit";
 
 import type { DirectionKey } from "shared/types/types";
 
@@ -101,7 +102,10 @@ namespace CustomHotkeyService {
 			const sheet = design.sheet;
 			const step = zoomStep(sheet.zoom);
 			sheet.zoom += step * (command == "zi" ? 1 : -1);
+		} else if(command == "s") {
+			if(canSplit.value) design.split = true;
 		} else {
+			design.split = false;
 			design.mode = command == "t" ? "tree" : "layout";
 		}
 	}

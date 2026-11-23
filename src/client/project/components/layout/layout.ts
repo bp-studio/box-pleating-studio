@@ -4,10 +4,9 @@ import { shallowRef } from "vue";
 
 import { ValuedIntDoubleMap } from "shared/data/doubleMap/valuedIntDoubleMap";
 import { River } from "./river";
-import { Sheet, getRelativePoint } from "../sheet";
+import { Sheet } from "../sheet";
 import { Layer } from "client/shared/layers";
 import { Junction } from "./junction";
-import ProjectService from "client/services/projectService";
 import { View } from "client/base/view";
 import { style } from "client/services/styleService";
 import { Stretch } from "./stretch";
@@ -15,8 +14,9 @@ import { FlapContainer } from "./flapContainer";
 import { applyTransform, norm } from "shared/types/geometry";
 import { Health } from "./health";
 import Analytics from "app/services/analyticsService";
+import { getRelativePoint } from "../sheetUtil";
 
-import type { IEditor, TransformTarget } from "../sheet";
+import type { IEditor, TransformTarget } from "../sheetUtil";
 import type { TransformationMatrix } from "shared/types/geometry";
 import type { Flap } from "./flap";
 import type { BatchUpdateManager } from "client/project/batchUpdateManager";
@@ -315,7 +315,7 @@ export class Layout extends View implements ISerializable<JLayout>, IEditor {
 
 	private _updateJunctions(model: UpdateModel): number {
 		const junctionLayer = this.$sheet.$layers[Layer.junction];
-		const max = ProjectService.scale.value;
+		const max = this.$sheet.$scale;
 		this._scale = max;
 		let delta = 0;
 		for(const tag in model.add.junctions) {
@@ -342,7 +342,7 @@ export class Layout extends View implements ISerializable<JLayout>, IEditor {
 
 	/** Redraw the junctions when scale changes */
 	private _redrawJunctions(): void {
-		const max = ProjectService.scale.value;
+		const max = this.$sheet.$scale;
 		const color = style.junction.color;
 		if(this._scale == max && this._junctionColor == color) return;
 		this._scale = max;

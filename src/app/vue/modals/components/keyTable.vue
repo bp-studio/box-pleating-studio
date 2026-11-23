@@ -70,6 +70,7 @@
 			_: "View",
 			t: "Tree structure",
 			l: "Layout",
+			s: "Side by side",
 			zi: "Zoom in",
 			zo: "Zoom out",
 		},

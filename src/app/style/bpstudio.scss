@@ -8,9 +8,22 @@
 	display: block;
 }
 
+/* The divider between the panes in the split view, see ScrollView. */
+#divWorkspace .pane-divider {
+	pointer-events: none;
+
+	position: absolute;
+	top: 0;
+
+	height: 100%;
+
+	background: var(--bg-ui);
+}
+
 @media print {
-	#divWorkspace canvas {
-		display: none;
+	#divWorkspace canvas,
+	#divWorkspace .pane-divider {
+		display: none !important;
 	}
 
 	#divWorkspace img {
