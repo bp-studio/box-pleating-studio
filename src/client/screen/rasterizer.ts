@@ -2,6 +2,8 @@ import ProjectService from "client/services/projectService";
 import { svg } from "client/svg";
 import { display } from "./display";
 import { isDark, forceLightMode } from "app/misc/isDark";
+import { DARK, WHITE } from "client/shared/constant";
+import { toHex } from "shared/utils/color";
 
 import type { Project } from "client/project/project";
 
@@ -24,7 +26,16 @@ let debounce: number;
 window.addEventListener("beforeprint", () => beforePrint(ProjectService.project.value));
 window.addEventListener("afterprint", afterPrint);
 
-export async function beforePrint(proj: Project | null): Promise<void> {
+export function beforePrint(proj: Project | null): Promise<void> {
+	// Always print in light mode
+	return rasterize(proj, true);
+}
+
+/**
+ * Render the project as SVG into {@link display.scrollView.$img},
+ * either in light mode (for printing) or in the current theme.
+ */
+async function rasterize(proj: Project | null, light: boolean): Promise<void> {
 	if(!proj) proj = ProjectService.project.value;
 	if(!proj) return;
 	clearTimeout(debounce);
@@ -47,8 +58,8 @@ export async function beforePrint(proj: Project | null): Promise<void> {
 		const promise = new Promise((resolve, reject) => {
 			img.onload = resolve;
 			img.onerror = reject;
-			// Always print in light mode
-			const blob = forceLightMode(() => svg(proj!, false));
+			const draw = (): Blob => svg(proj!, false);
+			const blob = light ? forceLightMode(draw) : draw();
 			img.src = URL.createObjectURL(blob);
 		});
 		printing = true;
@@ -75,8 +86,8 @@ export function png(proj: Project): Promise<Blob> {
 			canvas.width = img.clientWidth;
 			canvas.height = img.clientHeight;
 
-			// Draw background
-			ctx.fillStyle = isDark.value ? "black" : "white";
+			// Draw background, the same as on the screen
+			ctx.fillStyle = toHex(isDark.value ? DARK : WHITE);
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
 
 			// Draw the content of img onto canvas.
@@ -89,7 +100,8 @@ export function png(proj: Project): Promise<Blob> {
 			printing = false;
 			canvas.toBlob(blob => resolve(blob!));
 		}, { once: true });
-		beforePrint(proj);
+		// Follow the current theme, as it's a copy of the current view
+		rasterize(proj, false);
 	});
 }
 
