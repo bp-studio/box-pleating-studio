@@ -34,15 +34,17 @@ export namespace ScrollController {
 	/** The input method of the current scrolling, until it is recorded. */
 	let _method: string | undefined;
 
-	// These events must be add to the document instead of the canvas, so that
-	// we can capture it all.
-	document.addEventListener("mousemove", pointerMove);
-	document.addEventListener("touchmove", pointerMove);
-	document.addEventListener("mouseup", pointerUp);
-	document.addEventListener("touchend", pointerUp);
-	document.addEventListener("contextmenu", menu);
-
 	export function $init(): void {
+		// These events must be add to the document instead of the canvas, so
+		// that we can capture it all. They are added only after the display is
+		// initialized, as the handlers access the canvas, and the user could
+		// touch the screen during the startup.
+		document.addEventListener("mousemove", pointerMove);
+		document.addEventListener("touchmove", pointerMove);
+		document.addEventListener("mouseup", pointerUp);
+		document.addEventListener("touchend", pointerUp);
+		document.addEventListener("contextmenu", menu);
+
 		display.scrollView.$onScroll(p => {
 			if(_scrolling) return;
 			const sheet = ProjectService.sheet.value;

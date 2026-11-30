@@ -112,6 +112,31 @@ test.describe("Localized error messages", () => {
 	});
 });
 
+test.describe("Input during startup", () => {
+	test("Releasing a pointer before the display is ready", async ({ page }) => {
+		const errors: string[] = [];
+		page.on("pageerror", e => errors.push(e.message));
+
+		// Keep releasing the middle button (which ends the scrolling, as does
+		// releasing the last touch) throughout the startup, so that some of
+		// the events come after the client is loaded but before the display
+		// is initialized.
+		await page.addInitScript(() => {
+			const MIDDLE_BUTTON = 1, INTERVAL = 10, DURATION = 10000;
+			const id = setInterval(() => {
+				document.dispatchEvent(new MouseEvent("mouseup", { button: MIDDLE_BUTTON }));
+			}, INTERVAL);
+			setTimeout(() => clearInterval(id), DURATION);
+		});
+		await page.goto("/");
+		const studio = new StudioPage(page);
+		await studio.initialized();
+
+		await expect(page.locator("#requirement")).toBeHidden();
+		expect(errors).toEqual([]);
+	});
+});
+
 test.describe("Network failure", () => {
 	test("Shows resource error message", async ({ page }) => {
 		// Simulate network error.
