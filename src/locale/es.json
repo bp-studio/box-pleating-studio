@@ -298,7 +298,8 @@
 			"bug": "Error temporal",
 			"bugBody": "Intente borrar los datos de caché del navegador y volver a cargar la aplicación para actualizar BP Studio a la versión más reciente, que podría haber corregido el error, especialmente en Safari, donde un error conocido en su mecanismo de caché podría hacer que vea este mensaje.",
 			"reported": "En todos los casos, el error se ha notificado al autor, que hará todo lo posible por solucionarlo cuando sea posible.<br>Si nada de lo anterior resuelve el problema, vuelva dentro de unos días y compruebe si se ha solucionado. El autor se disculpa por las molestias.",
-			"report": "También puede abrir un issue en {0} o escribir en {1} para reportar este problema; incluya la siguiente información de diagnóstico en su mensaje."
+			"report": "También puede reportar este problema en {0} o abrir un issue en {1}; incluya la siguiente información de diagnóstico en su reporte.",
+			"inApp": "Parece que está utilizando un navegador integrado en una aplicación (como el de una aplicación de búsqueda o de mensajería), que no es compatible con algunas funciones que requiere BP Studio. Abra esta página en un navegador normal, como Safari o Chrome; el menú de la aplicación suele tener una opción para hacerlo."
 		},
 		"resource": {
 			"title": "No se pudieron cargar algunos de los recursos necesarios.",

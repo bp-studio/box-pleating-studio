@@ -2,8 +2,8 @@
 ///<reference types="node/fs.d.ts"/>
 
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
 
+import { expect, test } from "../utils/test";
 import { StudioPage } from "../utils/studioPage";
 
 import type { BpsLocale } from "app/shared/locale";

@@ -298,7 +298,8 @@
 			"bug": "Temporary bug",
 			"bugBody": "Please try clearing browser cache data and reloading the app to update BP Studio to the latest version, which might have fixed the bug, especially on Safari, in which a known bug in its caching mechanism could lead to you seeing this error.",
 			"reported": "In all cases, the error has been reported to the author, and he will try his best to fix the issue when applicable.<br>If none of the above solved the problem, please come back later in a few days and see if the error has been solved. The author apologizes for the inconvenience.",
-			"report": "You could also submit an issue on {0} or through {1} to report this issue; please include the following diagnosis information in your submission."
+			"report": "You could also report this issue on {0}, or submit an issue on {1}; please include the following diagnosis information in your report.",
+			"inApp": "It seems that you are using an in-app browser (such as the one in a search or messaging app), which does not support some features required by BP Studio. Please open this page in a regular browser such as Safari or Chrome instead; the menu of the app usually has an option for this."
 		},
 		"resource": {
 			"title": "Some of the required resources cannot be loaded successfully.",

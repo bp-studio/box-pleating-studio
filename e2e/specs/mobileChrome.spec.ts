@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-
+import { expect, test } from "../utils/test";
 import { MockFileSystemFileHandle } from "../utils/mockFileSystemFileHandle";
 
 /** 360 x 640 Resolution, Chrome */

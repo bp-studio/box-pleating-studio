@@ -298,7 +298,8 @@
 			"bug": "Lỗi tạm thời",
 			"bugBody": "Vui lòng thử xóa dữ liệu bộ nhớ đệm của trình duyệt và tải lại ứng dụng để cập nhật BP Studio lên phiên bản mới nhất, phiên bản này có thể đã sửa lỗi, đặc biệt là trên Safari, nơi một lỗi đã biết trong cơ chế bộ nhớ đệm có thể khiến bạn thấy lỗi này.",
 			"reported": "Trong mọi trường hợp, lỗi đã được báo cáo cho tác giả, và tác giả sẽ cố gắng hết sức để khắc phục khi có thể.<br>Nếu không có cách nào ở trên giải quyết được vấn đề, vui lòng quay lại sau vài ngày để xem lỗi đã được khắc phục chưa. Tác giả xin lỗi vì sự bất tiện này.",
-			"report": "Bạn cũng có thể gửi issue trên {0} hoặc qua {1} để báo cáo sự cố này; vui lòng đính kèm thông tin chẩn đoán dưới đây."
+			"report": "Bạn cũng có thể báo cáo sự cố này qua {0} hoặc gửi issue trên {1}; vui lòng đính kèm thông tin chẩn đoán dưới đây.",
+			"inApp": "Có vẻ như bạn đang sử dụng trình duyệt trong ứng dụng (chẳng hạn như trình duyệt trong ứng dụng tìm kiếm hoặc nhắn tin), vốn không hỗ trợ một số tính năng mà BP Studio cần. Vui lòng mở trang này bằng một trình duyệt thông thường như Safari hoặc Chrome; menu của ứng dụng thường có tùy chọn để làm việc này."
 		},
 		"resource": {
 			"title": "Không thể tải một số tài nguyên cần thiết.",

@@ -15,6 +15,16 @@ const TEXT_WIDTH_LIMIT = 50;
 const SMOOTHNESS = 2;
 const HALF = 0.5;
 
+/**
+ * The maximal number of characters displayed in a label.
+ *
+ * Pixi renders each text on a canvas whose size is rounded up to a power of 2,
+ * and an extremely long text would result in an invalid canvas size
+ * (wider than 65535px), causing WebGPU to throw upon uploading the texture.
+ * Even for wide glyphs, this limit keeps the canvas well below that.
+ */
+const MAX_LABEL_LENGTH = 100;
+
 export interface LabelView extends Control {
 	$label: Label;
 }
@@ -73,7 +83,7 @@ export class Label extends Container {
 		text: string, x: number, y: number, direction?: Direction
 	): void {
 		// Setup text
-		text = text.trim();
+		text = truncate(text.trim());
 		this.visible = Boolean(text);
 		if(!this.visible) return;
 
@@ -192,6 +202,14 @@ const directionalOffsets: Record<Direction, IPoint> = {
 	[Direction.R]: { x: 20, y: 0 },
 	[Direction.none]: { x: 0, y: 0 },
 };
+
+/** Truncates the text to {@link MAX_LABEL_LENGTH} characters. */
+function truncate(text: string): string {
+	// Count by code points, so that surrogate pairs are not broken.
+	const chars = Array.from(text);
+	if(chars.length <= MAX_LABEL_LENGTH) return text;
+	return chars.slice(0, MAX_LABEL_LENGTH).join("").replace(/\s+$/, "") + "…";
+}
 
 function fallbackDirection(dir: Direction): Direction {
 	switch(dir) {
