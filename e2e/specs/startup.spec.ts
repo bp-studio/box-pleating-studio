@@ -112,6 +112,29 @@ test.describe("Localized error messages", () => {
 	});
 });
 
+test.describe("In-app browser", () => {
+	test.use({
+		// The Google Search App on iOS
+		userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_6_2 like Mac OS X) AppleWebKit/605.1.15 " +
+			"(KHTML, like Gecko) GSA/397.0.836500703 Mobile/15E148 Safari/604.1",
+	});
+
+	test("Startup error suggests opening in a regular browser", async ({ page }) => {
+		await page.addInitScript(() => {
+			document.addEventListener("DOMContentLoaded", () => {
+				errMgr.setRunErr("Test error");
+			});
+		});
+		await page.goto("/");
+		const locator = page.locator("#requirement");
+		await expect(locator).toContainText("in-app browser");
+		await expect(locator).toContainText("Test error");
+
+		// Discord is the primary channel for reporting.
+		await expect(locator.getByRole("link")).toHaveText(["Discord", "GitHub"]);
+	});
+});
+
 test.describe("Input during startup", () => {
 	test("Releasing a pointer before the display is ready", async ({ page }) => {
 		const errors: string[] = [];

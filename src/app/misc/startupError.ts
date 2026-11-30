@@ -1,3 +1,4 @@
+import { isInApp } from "app/shared/constants";
 
 const GITHUB = "https://github.com/bp-studio/box-pleating-studio/issues";
 const DISCORD = "https://discord.gg/zS4FPxHwHX";
@@ -15,14 +16,18 @@ function link(href: string, text: string): string {
 //=================================================================
 const startupError = {
 	requirement(): string {
-		return `<h3>${i18n.t("message.startup.title")}</h3>` +
+		// In-app browsers lack features such as service workers, and the
+		// generic advices below don't help in that case.
+		const inApp = isInApp ?
+			`<div class="mt-2"><strong>${i18n.t("message.startup.inApp")}</strong></div>` : "";
+		return `<h3>${i18n.t("message.startup.title")}</h3>` + inApp +
 			`<div class="mt-2">${i18n.t("message.startup.causes")}<ol>` +
 			`<li>${i18n.t("message.startup.outdated")}<br>` +
 			`${i18n.t("message.startup.outdatedBody")}</li>` +
 			`<li>${i18n.t("message.startup.bug")}<br>` +
 			`${i18n.t("message.startup.bugBody")}</li>` +
 			`</ol>${i18n.t("message.startup.reported")}<br>` +
-			i18n.t("message.startup.report", [link(GITHUB, "GitHub"), link(DISCORD, "Discord")]) +
+			i18n.t("message.startup.report", [link(DISCORD, "Discord"), link(GITHUB, "GitHub")]) +
 			"</div>";
 	},
 	resource(): string {
