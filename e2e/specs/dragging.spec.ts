@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-
+import { expect, test } from "../utils/test";
 import { StudioPage } from "../utils/studioPage";
 import { NewTree } from "../sample/sample";
 
