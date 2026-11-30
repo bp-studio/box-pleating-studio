@@ -29,7 +29,10 @@ namespace Display {
 			// Floating number devicePixelRatio could cause the grid to appear
 			// glitchy, so taking the floor of it is good enough. This approach
 			// results in good visuals in both desktops and mobiles.
-			resolution: Math.floor(devicePixelRatio),
+			// devicePixelRatio is less than 1 when the page is zoomed out on a
+			// low-density display, and a zero resolution breaks everything
+			// (zero-sized textures and canvases, divisions by zero, etc.).
+			resolution: Math.max(1, Math.floor(devicePixelRatio)),
 			autoDensity: true,
 		});
 		canvas = renderer.canvas as HTMLCanvasElement;
