@@ -19,7 +19,19 @@
 	defineOptions({ name: "Spinner" });
 
 	const loading = shallowRef(false);
-	const visible = computed(() => !welcomeScreenReady.value || loading.value);
+
+	/**
+	 * The pre-rendered HTML shows the spinner, and in production Vue doesn't
+	 * fix mismatched classes during hydration. As this component is async,
+	 * it could be hydrated after the Welcome Screen is ready (depending on the
+	 * timing of chunk loading), in which case the spinner would stay forever.
+	 * So we keep it shown until mounted, matching the pre-rendered HTML,
+	 * and let the actual state take over afterwards.
+	 */
+	const mounted = shallowRef(false);
+	const visible = computed(() =>
+		!mounted.value || !welcomeScreenReady.value || loading.value
+	);
 
 	const ONE_SECOND = 1000;
 
@@ -46,6 +58,7 @@
 	}
 
 	onMounted(() => {
+		mounted.value = true;
 		setup({
 			loader: { show, hide },
 		});

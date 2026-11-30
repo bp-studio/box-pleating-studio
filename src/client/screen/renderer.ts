@@ -2,7 +2,7 @@ import "pixi.js/events";
 import "pixi.js/filters";
 import {
 	GlLimitsSystem, GpuLimitsSystem, autoDetectRenderer, extensions,
-	isWebGLSupported
+	gpuUploadImageResource, isWebGLSupported
 } from "pixi.js";
 
 import type { AutoDetectOptions, ExtensionType, Renderer } from "pixi.js";
@@ -66,6 +66,82 @@ function capTextures<T extends LimitsSystemClass>(base: T): T {
 // The renderers are imported dynamically by Pixi, so these are added before
 // the default ones, which are then ignored as they have the same names.
 extensions.add(capTextures(GlLimitsSystem), capTextures(GpuLimitsSystem));
+
+type UploadArgs = Parameters<typeof gpuUploadImageResource.upload>;
+
+const BYTES_PER_PIXEL = 4;
+const MAX_CHANNEL = 255;
+const ALPHA_OFFSET = 3;
+let uploadFailureReported = false;
+const uploadImage = gpuUploadImageResource.upload;
+
+/**
+ * In WebGPU, `copyExternalImageToTexture()` throws if the source is invalid
+ * (for example, a canvas of invalid size), whereas in WebGL such an upload
+ * fails silently. Since the uploading happens during rendering, an uncaught
+ * error would break the rendering loop (or the startup), so we fall back to
+ * uploading the pixels from the CPU instead, and report the first failure.
+ */
+gpuUploadImageResource.upload = (...args) => {
+	try {
+		uploadImage.apply(gpuUploadImageResource, args);
+	} catch(e) {
+		const fallback = uploadFromCPU(args);
+		if(uploadFailureReported) return;
+		uploadFailureReported = true;
+		const [source, gpuTexture] = args;
+		const resource = source.resource as Partial<IDimension> | null;
+		const details = [
+			`resource ${resource?.width}x${resource?.height}`,
+			`texture ${gpuTexture.width}x${gpuTexture.height}`,
+			`fallback ${fallback}`,
+		];
+		if(!/bot|crawl|spider/i.test(navigator.userAgent)) {
+			gtag("event", "gpu_upload_failed",
+				gaErrorData(`${reason(e)} (${details.join(", ")})`));
+		}
+	}
+};
+
+/**
+ * Uploads the pixels read by `getImageData()` with `writeTexture()`.
+ * @returns The result of the fallback, for diagnosis.
+ */
+function uploadFromCPU(args: UploadArgs): string {
+	const [source, gpuTexture, gpu, originZ = 0] = args;
+	const canvas =
+		source.resource as HTMLCanvasElement | OffscreenCanvas | null;
+	if(!canvas || !("getContext" in canvas)) return "skipped (not a canvas)";
+	try {
+		const context = canvas.getContext("2d") as
+			CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+		if(!context) return "skipped (no 2D context)";
+		const width = Math.min(gpuTexture.width, canvas.width);
+		const height = Math.min(gpuTexture.height, canvas.height);
+		if(!width || !height) return "skipped (zero size)";
+		const data = context.getImageData(0, 0, width, height).data;
+		const bgra = gpuTexture.format.startsWith("bgra");
+		const premultiply = source.alphaMode === "premultiply-alpha-on-upload";
+		for(let i = 0; i < data.length; i += BYTES_PER_PIXEL) {
+			if(bgra) [data[i], data[i + 2]] = [data[i + 2], data[i]];
+			if(premultiply) {
+				const a = data[i + ALPHA_OFFSET] / MAX_CHANNEL;
+				data[i] *= a;
+				data[i + 1] *= a;
+				data[i + 2] *= a;
+			}
+		}
+		gpu.device.queue.writeTexture(
+			{ texture: gpuTexture, origin: { x: 0, y: 0, z: originZ } },
+			data,
+			{ bytesPerRow: width * BYTES_PER_PIXEL, rowsPerImage: height },
+			{ width, height }
+		);
+		return "succeeded";
+	} catch(e) {
+		return "failed: " + reason(e);
+	}
+}
 
 //=================================================================
 /**

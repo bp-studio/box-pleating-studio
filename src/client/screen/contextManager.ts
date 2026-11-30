@@ -62,8 +62,10 @@ function handleContextLost(): void {
 
 /** Cancel auto-restart in the case of file opening. */
 export function shouldTakeOverContextHandling(): boolean {
-	Analytics.event("context_lost_takeover");
+	// This is called whenever files are opened, so we only report the cases
+	// where the context is actually lost.
 	if(restartTimeout === undefined) return false;
+	Analytics.event("context_lost_takeover");
 	clearTimeout(restartTimeout);
 	return true;
 }

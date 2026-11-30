@@ -75,7 +75,13 @@ export const hasServiceWorker = "serviceWorker" in navigator;
 const timing = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
 export const isReload = timing?.type == "reload" || performance.navigation?.type == 1;
 
-export const isInApp = inAppSpy().isInApp;
+/**
+ * Whether the page is opened in an in-app browser.
+ *
+ * inapp-spy misses the Naver app on iOS, whose user agent looks like Safari
+ * with a "NAVER(inapp; ...)" suffix. It is a major source of Korean users.
+ */
+export const isInApp = inAppSpy().isInApp || /\(inapp;/i.test(navigator.userAgent);
 
 export const hasSharedArrayBuffer = typeof SharedArrayBuffer !== "undefined";
 
