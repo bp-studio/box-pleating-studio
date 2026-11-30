@@ -16,7 +16,6 @@ export interface JEditCommand extends JCommand {
  * {@link EditCommand} is when the user changes the structure of the tree.
  */
 //=================================================================
-
 export class EditCommand extends Command implements JEditCommand {
 
 	public static $create(

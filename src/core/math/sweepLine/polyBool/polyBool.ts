@@ -11,7 +11,6 @@ import type { StartEvent } from "../classes/event";
  * {@link PolyBool} is the base class of boolean operations on {@link Polygon}s.
  */
 //=================================================================
-
 export abstract class PolyBool<ComponentType, PathType extends Path = Path>
 	extends DivideAndCollect {
 

@@ -11,7 +11,6 @@ import type { Sheet } from "client/project/components/sheet";
  * Such object will limit the extend to which {@link Sheet} may shrink.
  */
 //=================================================================
-
 export abstract class Independent extends Draggable {
 
 	protected _sheet: Sheet;

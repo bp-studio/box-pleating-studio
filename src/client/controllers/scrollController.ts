@@ -5,6 +5,7 @@ import { CursorController } from "./cursorController";
 import { $isTouch, MOUSE_MIDDLE_BUTTON } from "./share";
 import { ZoomController } from "./zoomController";
 import { display } from "client/screen/display";
+import { isScrollable } from "client/screen/scrollUtils";
 import { KeyboardController } from "./keyboardController";
 import { TapController } from "./tapController";
 import { norm } from "shared/types/geometry";
@@ -79,7 +80,7 @@ export namespace ScrollController {
 	export function $tryKeyStart(event: KeyboardEvent): boolean {
 		if(event.key != " ") return false;
 		event.preventDefault();
-		if(display.scrollView.$isScrollable) display.canvas.style.cursor = "move";
+		if(isScrollable()) display.canvas.style.cursor = "move";
 		return true;
 	}
 

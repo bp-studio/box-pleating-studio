@@ -38,7 +38,6 @@ export interface Invasion {
  * {@link ValidJunction} represents a valid overlapping between flaps.
  */
 //=================================================================
-
 export class ValidJunction implements ISerializable<JJunction> {
 
 	/** The first flap. */

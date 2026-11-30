@@ -10,7 +10,6 @@ export type EventQueue = IHeap<SweepEvent>;
  * {@link Intersector} is the base class for segment intersection logic.
  */
 //=================================================================
-
 export abstract class Intersector {
 
 	/** The {@link StartEvent} that is being processed */

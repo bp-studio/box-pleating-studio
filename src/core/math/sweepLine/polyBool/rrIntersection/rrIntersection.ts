@@ -15,7 +15,6 @@ import type { IRoundedRect } from "./roundedRect";
  * {@link IRoundedRect}s.
  */
 //=================================================================
-
 export class RRIntersection extends PolyBool<IRoundedRect, ArcPath> {
 
 	protected override readonly _chainer = new ArcChainer();

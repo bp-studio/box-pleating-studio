@@ -21,7 +21,6 @@ import type { QuadrantCode } from "shared/types/direction";
  * from cutting the overlapping regions of a group of {@link ValidJunction}s.
  */
 //=================================================================
-
 export class Configuration implements ISerializable<JConfiguration> {
 
 	public readonly $repo: Repository;

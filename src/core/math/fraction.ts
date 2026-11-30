@@ -51,7 +51,6 @@ export type Rational = number | Fraction;
  * performed with rational numbers.
  */
 //=================================================================
-
 export class Fraction {
 
 	public static readonly ZERO = new Fraction(0);

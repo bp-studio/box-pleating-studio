@@ -4,7 +4,6 @@
  * {@link Task} represents a single updating task in the updating process.
  */
 //=================================================================
-
 export class Task<T = unknown> {
 
 	/** Used for deciding execution order. */

@@ -10,7 +10,6 @@ import type { PathEx } from "shared/types/geometry";
  * the original polygon from which it forms.
  */
 //=================================================================
-
 export class UnionChainer extends Chainer<PathEx> {
 
 	/**

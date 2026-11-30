@@ -10,7 +10,6 @@ import type { FillInput, SmoothGraphics, StrokeInput } from "pixi.js";
  * is taken from the styles.
  */
 //=================================================================
-
 export class SvgGraphics {
 
 	/** Class names used by the next object. */

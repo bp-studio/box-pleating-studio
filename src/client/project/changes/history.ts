@@ -23,7 +23,6 @@ const MAX_STEP = 30;
  * {@link HistoryManager} manages history record of editing operations.
  */
 //=================================================================
-
 export default class HistoryManager implements ISerializable<JHistory> {
 
 	/** Current history location. */

@@ -8,7 +8,6 @@ import type { ISegment } from "./segment";
  * {@link ArcSegment} represents an arc segment (i.e. part of a circle).
  */
 //=================================================================
-
 export class ArcSegment implements ISegment {
 	public readonly $type = SegmentType.Arc;
 	public readonly $polygon: number;

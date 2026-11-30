@@ -14,7 +14,6 @@ import type { ISegment } from "./classes/segment/segment";
  * satisfying certain conditions".
  */
 //=================================================================
-
 export abstract class DivideAndCollect extends SweepLine {
 
 	/** Logic for finding intersections among the given {@link ISegment}s. */

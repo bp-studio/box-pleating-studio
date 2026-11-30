@@ -14,7 +14,6 @@ import type { Vector } from "./vector";
  * and all operations on them creates new instances.
  */
 //=================================================================
-
 export abstract class Couple {
 
 	public _x: Fraction;

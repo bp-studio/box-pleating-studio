@@ -6,7 +6,6 @@ import { same } from "shared/types/geometry";
  * the plane.
  */
 //=================================================================
-
 export class Rectangle {
 
 	/** The lower left corner. */

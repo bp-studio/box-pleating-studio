@@ -20,7 +20,6 @@ import type { SweepEvent } from "../../classes/event";
  * quickly, and only a few will require computation until the end.
  */
 //=================================================================
-
 export class RREventProvider extends EventProvider {
 
 	public $createStart(

@@ -14,7 +14,6 @@ import type { JAnchor } from "shared/json";
  * {@link Joinee}s.
  */
 //=================================================================
-
 export class JoineeBuilder {
 
 	private readonly _anchors: JAnchor[] = [];

@@ -36,7 +36,6 @@ const maxKeyComparator: Comparator<AABBSide> = (a, b) => b.$key - a.$key;
  * of how the lower-level {@link AABB} changes.
  */
 //=================================================================
-
 export class AABB {
 
 	private readonly _sides: Record<Side, AABBSide> & AABBSide[];

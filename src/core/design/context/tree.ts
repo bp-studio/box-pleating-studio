@@ -15,7 +15,6 @@ import type { NodeId } from "shared/json/tree";
  * declared in {@link ITree} for the sake of testing.
  */
 //=================================================================
-
 export class Tree implements ITree, ISerializable<TreeData> {
 
 	private readonly _nodes: (TreeNode | undefined)[];

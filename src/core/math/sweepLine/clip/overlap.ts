@@ -15,7 +15,6 @@ import type { Path, Polygon } from "shared/types/geometry";
  * two given polygons overlap.
  */
 //=================================================================
-
 export class Overlap extends DivideAndCollect {
 
 	/**

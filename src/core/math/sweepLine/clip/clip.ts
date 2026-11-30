@@ -26,7 +26,6 @@ import type { PolyBool } from "../polyBool/polyBool";
  * like the {@link PolyBool}.
  */
 //=================================================================
-
 export class Clip extends DivideAndCollect {
 
 	protected override readonly _orientation = compareOrientation;

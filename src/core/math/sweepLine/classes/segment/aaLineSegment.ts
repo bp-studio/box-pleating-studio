@@ -8,7 +8,6 @@ import type { ISegment } from "./segment";
  * that is, it is either horizontal or vertical.
  */
 //=================================================================
-
 export class AALineSegment implements ISegment {
 
 	public readonly $type = SegmentType.AALine;

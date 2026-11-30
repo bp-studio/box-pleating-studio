@@ -13,7 +13,6 @@ import type { Project } from "client/project/project";
  * {@link Grid} is the base class of different types of grids.
  */
 //=================================================================
-
 export abstract class Grid extends Destructible
 	implements ISerializable<JSheet>, ITagObject {
 

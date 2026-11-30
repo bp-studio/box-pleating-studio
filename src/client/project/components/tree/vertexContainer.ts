@@ -27,7 +27,6 @@ const Y_DISPLACEMENT = 0.0625;
  * It is separated from {@link Tree} to make things organized.
  */
 //=================================================================
-
 export class VertexContainer implements Iterable<Vertex>, IEditor {
 
 	private readonly _count = shallowRef(0);

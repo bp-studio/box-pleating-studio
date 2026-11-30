@@ -13,7 +13,6 @@ import type { Junctions, ValidJunction } from "./junction/validJunction";
  * Crease patterns on such a group will have to be determined together.
  */
 //=================================================================
-
 export class Stretch implements ISerializable<JStretch> {
 
 	/** See {@link JStretch.id}. */

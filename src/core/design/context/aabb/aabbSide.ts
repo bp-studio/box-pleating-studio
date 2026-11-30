@@ -10,7 +10,6 @@ import type { AABB } from "./aabb";
  * It uses heap to efficiently maintains its current value.
  */
 //=================================================================
-
 export class AABBSide {
 
 	/** Additional spacing (corresponding to the width of the river) */

@@ -10,7 +10,6 @@ import type { PathEx, Polygon } from "shared/types/geometry";
  * {@link UnionBase} is the base type of union operations.
  */
 //=================================================================
-
 export abstract class UnionBase extends PolyBool<Polygon, PathEx> {
 
 	protected abstract readonly _initializer: Initializer;

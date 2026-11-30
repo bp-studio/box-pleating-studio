@@ -22,7 +22,6 @@ const DEFAULT_SIZE = 16;
  * {@link DiagonalGrid} is the grid that places a square sheet diagonally.
  */
 //=================================================================
-
 export class DiagonalGrid extends Grid {
 
 	private _testSize: number;

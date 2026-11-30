@@ -20,7 +20,6 @@ const DEFAULT_SIZE = 16;
  * {@link RectangularGrid} is the most basic grid.
  */
 //=================================================================
-
 export class RectangularGrid extends Grid {
 
 	private _testWidth: number;

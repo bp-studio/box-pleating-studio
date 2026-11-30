@@ -19,7 +19,6 @@ import type { JoinLogic } from "./logic/joinLogic";
  * It apportions some of the calculations in {@link JoinLogic}.
  */
 //=================================================================
-
 export class Joinee {
 
 	public readonly p: Piece;

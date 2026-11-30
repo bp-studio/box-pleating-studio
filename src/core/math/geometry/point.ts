@@ -9,7 +9,6 @@ import type { Rational } from "../fraction";
  * {@link Point} represents a 2D point.
  */
 //=================================================================
-
 export class Point extends Couple implements IPoint {
 
 	/** The origin. */

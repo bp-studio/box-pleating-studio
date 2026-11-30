@@ -21,7 +21,6 @@ import type { Point } from "core/math/geometry/point";
  * joining.
  */
 //=================================================================
-
 export class Joiner {
 
 	private readonly g1!: readonly JoinCandidate[];

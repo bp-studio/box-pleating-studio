@@ -8,15 +8,14 @@ import { isDark } from "app/misc/isDark";
 import { useViewport } from "./viewport";
 import { ScrollBar } from "./scrollBar";
 import { easeOut, progress, useFlash } from "./animation";
+import { clamp, local, shownBars, visibleSheets } from "./scrollUtils";
 
 import type { Sheet } from "client/project/components/sheet";
 import type { DesignMode } from "shared/json";
 import type { Axis, BarHit } from "./scrollBar";
+import type { Animation, Grab, Slot, Target } from "./scrollUtils";
 import type { Viewport } from "./viewport";
 import type { ScrollController } from "client/controllers/scrollController";
-
-/** Tolerance of floating errors when deciding whether to show a bar. */
-const TOLERANCE = 2;
 
 /** Scroll amount of a line, for arrow keys and line-based wheel events. */
 const LINE = 40;
@@ -40,62 +39,6 @@ const REPEAT_INTERVAL = 50;
 
 const MODES: readonly DesignMode[] = ["tree", "layout"];
 
-/** The sheets currently shown. */
-function visibleSheets(): Sheet[] {
-	return ProjectService.project.value?.design.$visibleSheets ?? [];
-}
-
-function shownBars(sheet: Sheet): Record<Axis, boolean> {
-	const content = sheet.$imageDimension.value;
-	const pane = sheet.$pane;
-	return {
-		x: content.width > pane.width + TOLERANCE,
-		y: content.height > pane.height + TOLERANCE,
-	};
-}
-
-function clamp(sheet: Sheet, x: number, y: number): IPoint {
-	const image = sheet.$imageDimension.value;
-	const pane = sheet.$pane;
-	const w = Math.max(image.width - pane.width, 0);
-	const h = Math.max(image.height - pane.height, 0);
-	return {
-		x: Math.min(Math.max(x, 0), w),
-		y: Math.min(Math.max(y, 0), h),
-	};
-}
-
-/** Convert a point relative to the canvas into the pane of the sheet. */
-function local(sheet: Sheet, p: IPoint): IPoint {
-	const pane = sheet.$pane;
-	return { x: p.x - pane.x, y: p.y - pane.y };
-}
-
-/** The scrollbars of a pane. */
-interface Slot {
-	container: Container;
-	bars: Record<Axis, ScrollBar>;
-}
-
-/** A bar of a pane. */
-interface Target {
-	sheet: Sheet;
-	axis: Axis;
-}
-
-interface Grab extends Target {
-	/** The offset of the pointer from the thumb start, if dragging it. */
-	offset?: number;
-}
-
-interface Animation {
-	/** The sheet being scrolled; the animation stops if it is hidden. */
-	sheet: Sheet;
-	from: IPoint;
-	to: IPoint;
-	start: number;
-}
-
 //=================================================================
 /**
  * {@link ScrollView} manages the scrollable areas, including the scrollbars
@@ -113,7 +56,6 @@ interface Animation {
  * - `grab` and `release`: the user starts and stops interacting with a bar.
  */
 //=================================================================
-
 export class ScrollView extends EventTarget {
 
 	public readonly $viewport: Viewport;
@@ -156,17 +98,7 @@ export class ScrollView extends EventTarget {
 		this.$img.alt = ""; // To silence LightHouse warnings
 		holder.appendChild(this.$img);
 
-		const createSlot = (): Slot => {
-			const container = new Container();
-			const bars = {
-				x: new ScrollBar("x", isTouch),
-				y: new ScrollBar("y", isTouch),
-			};
-			container.addChild(bars.x.$graphics, bars.y.$graphics);
-			this.$view.addChild(container);
-			return { container, bars };
-		};
-		this._slots = { tree: createSlot(), layout: createSlot() };
+		this._slots = { tree: this._createSlot(), layout: this._createSlot() };
 		this._divider = document.createElement("div");
 		this._divider.className = "pane-divider";
 		el.appendChild(this._divider);
@@ -195,16 +127,11 @@ export class ScrollView extends EventTarget {
 			// On touch devices, the bars only indicate the position while
 			// scrolling, as the native ones do.
 			this.$view.alpha = 0;
-			watch(() => visibleSheets().map(s => s.$scroll), useFlash(this.$view));
+			watch(
+				() => visibleSheets().map(s => s.$scroll),
+				useFlash(this.$view)
+			);
 		}
-	}
-
-	/** Whether the active sheet is scrollable. */
-	public get $isScrollable(): boolean {
-		const sheet = ProjectService.sheet.value;
-		if(!sheet) return false;
-		const shown = shownBars(sheet);
-		return shown.x || shown.y;
 	}
 
 	/** Register a handler for scrolling made by the user. */
@@ -290,6 +217,17 @@ export class ScrollView extends EventTarget {
 	////////////////////////////////////////////////////////////////////////////
 	// Private methods
 	////////////////////////////////////////////////////////////////////////////
+
+	private _createSlot(): Slot {
+		const container = new Container();
+		const bars = {
+			x: new ScrollBar("x", isTouch),
+			y: new ScrollBar("y", isTouch),
+		};
+		container.addChild(bars.x.$graphics, bars.y.$graphics);
+		this.$view.addChild(container);
+		return { container, bars };
+	}
 
 	/** Apply a scrolling made by the user. */
 	private _apply(sheet: Sheet, p: IPoint): void {
