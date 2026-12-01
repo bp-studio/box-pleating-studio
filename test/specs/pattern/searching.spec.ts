@@ -190,6 +190,48 @@ describe("Searching", () => {
 		}
 	});
 
+	/**
+	 * Two junctions among four distinct flaps that cross each other would
+	 * make the ridges cross, even if the devices themselves do not overlap.
+	 */
+	describe("Rejects stretches with crossing junctions", () => {
+
+		it("Skips the searching altogether", () => {
+			// Flaps 1,2,3 and 4,5,6 form two fans at flaps 2 and 6, bridged by
+			// the junction 2,6, and the junction 1,6 crosses 2,4 and 2,5.
+			// Searching through the thousands of combinations of devices in
+			// each configuration would take seconds.
+			const spy = rs.spyOn(PositioningContext.prototype, "$checkJunctions");
+			try {
+				parseTree(
+					"(0,1,4),(7,2,4),(0,7,2),(7,3,6),(8,4,4),(0,8,34),(9,5,4),(8,9,2),(9,6,6)",
+					"(1,0,33,2,0),(2,2,43,2,0),(3,4,53,2,0),(4,25,0,0,2),(5,35,2,0,2),(6,45,4,2,0)"
+				);
+				const repo = State.$stretches.get("1,2,3,4,5,6")!.$repo;
+				expect(repo.$isValid).to.be.false;
+				expect(repo.$pattern).to.equal(null);
+				expect(spy).not.toHaveBeenCalled();
+			} finally {
+				spy.mockRestore();
+			}
+		});
+
+		it("Rejects even if the devices could avoid each other", () => {
+			// The junction 3,5 crosses 1,6 and 2,6. The device of 3,5 could
+			// pass through the gap between the device of 1,6 (relayed onto
+			// that of 2,6) and that of 2,6 (offset away from flap 2), but the
+			// ridges would still cross.
+			parseTree(
+				"(0,1,5),(7,2,3),(0,7,3),(7,3,2),(8,4,5),(0,8,31),(9,5,1),(8,9,3),(9,6,3)",
+				"(1,0,32,0,0),(2,1,39,1,0),(3,4,46,0,0),(4,21,4,0,0),(5,26,7,0,1),(6,41,10,0,0)"
+			);
+			const repo = State.$stretches.get("1,2,3,5,6")!.$repo;
+			expect(repo.$isValid).to.be.false;
+			expect(repo.$pattern).to.equal(null);
+		});
+
+	});
+
 	it("Caches repo during dragging", () => {
 		parseTree("(0,1,7),(0,2,4)", "(1,0,0,0,0),(2,0,0,0,0)");
 
