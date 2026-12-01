@@ -133,6 +133,12 @@ export interface DeviceInfo {
 	 */
 	gpu?: string;
 
+	/**
+	 * The typical frame rate of the recent frames of the workspace, if known.
+	 * A very low one indicates that the device is too slow to run the app.
+	 */
+	fps?: number;
+
 	/** JS heap usage of the main thread in MB (Chromium only). */
 	heap?: { used: number, limit: number };
 

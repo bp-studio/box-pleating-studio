@@ -8,6 +8,8 @@ import HistoryManager from "./changes/history";
 import { options } from "client/options";
 import { callWorker } from "app/utils/workerUtility";
 import { isIOS, isLowEndDevice } from "app/shared/constants";
+import { isSoftwareRendering } from "app/utils/gpuUtility";
+import { getFrameRate } from "client/screen/frameRate";
 
 import type { Route, CoreResponse, ErrorResponse, CoreRequest } from "core/routes";
 import type { CoreCallRecord, CoreError, JProject, JProjectLike, ProjId } from "shared/json";
@@ -325,6 +327,22 @@ export class Project extends Mountable implements ISerializable<JProject> {
 	}
 }
 
+/** Below this frame rate, the device is way too slow to run the app. */
+const MIN_FRAME_RATE = 5;
+
+/**
+ * Whether the device is way too slow, so that a timeout says nothing about the
+ * computation itself. In that case, the timeout is not worth reporting, and
+ * terminating the computation only makes things worse.
+ *
+ * Checked only as the timeout occurs, so that it costs nothing normally.
+ */
+function isTooSlow(): boolean {
+	if(isSoftwareRendering()) return true;
+	const fps = getFrameRate();
+	return fps !== undefined && fps < MIN_FRAME_RATE;
+}
+
 /** @param timed Whether to fail the request after {@link CORE_TIMEOUT}. */
 function callCore(
 	worker: Worker, request: CoreRequest, timed: boolean
@@ -333,6 +351,10 @@ function callCore(
 	return new Promise(resolve => {
 		// Setup a timeout mechanism.
 		const timeout = setTimeout(() => {
+			// Let the computation go on. The user will find out that the
+			// device is unable to run the app.
+			if(isTooSlow()) return;
+
 			/// #if DEBUG
 			// We don't kill the worker in debug mode to allow debugging the
 			// issue.
