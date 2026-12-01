@@ -92,6 +92,13 @@ export interface CoreError {
 	timeout: number;
 
 	/**
+	 * How late (in milliseconds) the timer fired in each round, in case of a
+	 * computation timeout. A round that fired too late was extended, as the
+	 * device was overloaded or the page was suspended.
+	 */
+	timerDelays?: number[];
+
+	/**
 	 * The most recent completed requests to the Core (oldest first),
 	 * for estimating the computing power of the device.
 	 */
