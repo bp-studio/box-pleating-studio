@@ -230,6 +230,20 @@ describe("Searching", () => {
 			expect(repo.$pattern).to.equal(null);
 		});
 
+		it("Rejects whenever the segments between the tips cross", () => {
+			// The segments of 2,6 and 3,4 cross, even though flap 6 is not to
+			// the upper-right of flap 4 (in the transformed coordinates). The
+			// devices could avoid each other, but the diagonal ridge of 2,6
+			// leading to its device would cross the device of 3,4.
+			parseTree(
+				"(0,1,3),(7,2,6),(0,7,3),(7,3,7),(8,4,4),(0,8,32),(9,5,5),(8,9,4),(9,6,4)",
+				"(1,3,29,1,0),(2,6,39,0,0),(3,11,47,2,0),(4,27,2,0,0),(5,36,5,0,0),(6,51,0,0,0)"
+			);
+			const repo = State.$stretches.get("2,3,4,6")!.$repo;
+			expect(repo.$isValid).to.be.false;
+			expect(repo.$pattern).to.equal(null);
+		});
+
 	});
 
 	it("Caches repo during dragging", () => {

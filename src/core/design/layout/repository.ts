@@ -227,33 +227,26 @@ export class Repository implements ISerializable<JRepository | undefined> {
 	}
 
 	/**
-	 * Whether two {@link ValidJunction}s among four distinct flaps necessarily
-	 * cross each other, in which case there cannot be any pattern.
-	 *
-	 * In the transformed coordinates (by {@link $f}), every junction connects
-	 * a lower-left flap corner to an upper-right one by ridges (including the
-	 * diagonal ones leading to the devices) that are monotone in both axes.
-	 * If one junction starts strictly to the lower-right of the start of
-	 * another, and ends strictly to the upper-left of the end of it, then the
-	 * ridges must cross each other within the x-range of the former, which is
-	 * never allowed, even if the devices themselves do not overlap.
+	 * Whether the tips of two {@link ValidJunction}s among four distinct flaps
+	 * are connected by crossing segments, in which case there cannot be any
+	 * pattern, as the ridges (including the diagonal ones leading to the
+	 * devices) would cross each other, even if the devices themselves do not
+	 * overlap.
 	 */
 	private _hasCrossingJunctions(): boolean {
-		const segments = this.$junctions.map(j => {
-			const [p1, p2] = [j.c[0], j.c[2]].map(c => {
+		const segments = this.$junctions.map(j =>
+			[j.c[0], j.c[2]].map(c => {
 				const node = State.m.$tree.$nodes[c.e as NodeId]!;
-				const p = node.$AABB.$points[c.q!];
-				return { e: c.e, x: p.x * this.$f.x, y: p.y * this.$f.y };
-			});
-			return p1.x < p2.x ? [p1, p2] : [p2, p1];
-		});
+				return { e: c.e, ...node.$AABB.$points[c.q!] };
+			})
+		);
 		for(const [i, [a1, b1]] of segments.entries()) {
 			for(const [a2, b2] of segments.slice(i + 1)) {
 				const shared = [a2.e, b2.e].some(e => e == a1.e || e == b1.e);
 				if(shared) continue;
 				if(
-					isLowerRight(a2, a1) && isLowerRight(b1, b2) ||
-					isLowerRight(a1, a2) && isLowerRight(b2, b1)
+					side(a1, b1, a2) * side(a1, b1, b2) < 0 &&
+					side(a2, b2, a1) * side(a2, b2, b1) < 0
 				) return true;
 			}
 		}
@@ -261,9 +254,9 @@ export class Repository implements ISerializable<JRepository | undefined> {
 	}
 }
 
-/** Whether {@link p} is strictly to the lower-right of {@link q}. */
-function isLowerRight(p: IPoint, q: IPoint): boolean {
-	return p.x > q.x && p.y < q.y;
+/** The side of {@link p} relative to the line from {@link a} to {@link b}. */
+function side(a: IPoint, b: IPoint, p: IPoint): number {
+	return Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
 }
 
 interface CreateQuadrantResult {
