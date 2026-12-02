@@ -10,7 +10,7 @@ import { DesignController } from "core/controller/designController";
 import { clone } from "shared/utils/clone";
 import { JoinStrategy } from "shared/json";
 
-import type { JEdge, JFlap, JPartition, JProject, JStretch } from "shared/json";
+import type { JEdge, JFlap, JPartition, JProject, JStretch, JVertex } from "shared/json";
 
 describe("Migration", () => {
 
@@ -127,6 +127,24 @@ describe("Migration", () => {
 			delete options.onDeprecate;
 		});
 
+		describe("Rejects non-integral values as corrupted", () => {
+			const cases: [string, (p: JProject) => void][] = [
+				["edge length", p => p.design.tree.edges[0].length = 2.83],
+				["flap position", p => p.design.layout.flaps[0].x = 1.5],
+				["flap size", p => p.design.layout.flaps[0].width = 0.5],
+				["sheet size", p => p.design.layout.sheet.height = 16.5],
+			];
+
+			it.each(cases)("%s", (_, corrupt) => {
+				const project = makeValidProject();
+				const valid = toFile(project);
+				expect(() => Migration.$process(valid)).not.to.throw();
+				corrupt(project);
+				const corrupted = toFile(project);
+				expect(() => Migration.$process(corrupted)).to.throw();
+			});
+		});
+
 	});
 
 });
@@ -186,4 +204,18 @@ function toLegacy(stretch: JStretch): JStretch {
 /** Simulate saving and loading the file. */
 function toFile(project: JProject): Pseudo<JProject> {
 	return JSON.parse(JSON.stringify(project)) as Pseudo<JProject>;
+}
+
+/** A minimal valid project with two flaps. */
+function makeValidProject(): JProject {
+	const project = Migration.$getSample();
+	const { tree, layout } = project.design;
+	tree.nodes = [0, 1, 2].map(
+		id => ({ id, name: "", x: 10, y: 10 + id }) as JVertex
+	);
+	tree.edges = [1, 2].map(n2 => ({ n1: 0, n2, length: 2 }) as JEdge);
+	layout.flaps = [1, 2].map(
+		id => ({ id, x: id * 4, y: 0, width: 1, height: 0 }) as JFlap
+	);
+	return project;
 }

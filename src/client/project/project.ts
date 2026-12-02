@@ -8,6 +8,8 @@ import HistoryManager from "./changes/history";
 import { options } from "client/options";
 import { callWorker } from "app/utils/workerUtility";
 import { isIOS, isLowEndDevice } from "app/shared/constants";
+import { isSoftwareRendering } from "app/utils/gpuUtility";
+import { getFrameRate } from "client/screen/frameRate";
 
 import type { Route, CoreResponse, ErrorResponse, CoreRequest } from "core/routes";
 import type { CoreCallRecord, CoreError, JProject, JProjectLike, ProjId } from "shared/json";
@@ -325,6 +327,29 @@ export class Project extends Mountable implements ISerializable<JProject> {
 	}
 }
 
+/**
+ * If the timeout fires later than expected by this much (in milliseconds), the
+ * main thread has been starved too, and the timeout says nothing about the
+ * computation itself.
+ */
+const MAX_TIMER_DELAY = 500;
+
+/** Below this frame rate, the device is way too slow to run the app. */
+const MIN_FRAME_RATE = 5;
+
+/**
+ * Whether the device is way too slow, so that a timeout says nothing about the
+ * computation itself. In that case, the timeout is not worth reporting, and
+ * terminating the computation only makes things worse.
+ *
+ * Checked only as the timeout occurs, so that it costs nothing normally.
+ */
+function isTooSlow(): boolean {
+	if(isSoftwareRendering()) return true;
+	const fps = getFrameRate();
+	return fps !== undefined && fps < MIN_FRAME_RATE;
+}
+
 /** @param timed Whether to fail the request after {@link CORE_TIMEOUT}. */
 function callCore(
 	worker: Worker, request: CoreRequest, timed: boolean
@@ -332,21 +357,41 @@ function callCore(
 	if(!timed) return callWorker<CoreResponse>(worker, request);
 	return new Promise(resolve => {
 		// Setup a timeout mechanism.
-		const timeout = setTimeout(() => {
-			/// #if DEBUG
-			// We don't kill the worker in debug mode to allow debugging the
-			// issue.
-			console.error("Core computation timeout.");
-			/// #else
-			worker.terminate(); // Terminate immediately in this case
-			resolve({
-				error: {
-					message: "Computation timeout",
-					coreTrace: "",
-				} as CoreError,
-			});
-			/// #endif
-		}, CORE_TIMEOUT);
+		const delays: number[] = [];
+		let timeout: ReturnType<typeof setTimeout>;
+		const arm = (): void => {
+			const start = performance.now();
+			timeout = setTimeout(() => {
+				const delay = performance.now() - start - CORE_TIMEOUT;
+				delays.push(Math.round(delay));
+
+				// The device is overloaded or the page has been suspended (for
+				// example, when switched to the background on iOS), during
+				// which the computation is slowed down or paused as well, so
+				// we give it another round.
+				if(delay > MAX_TIMER_DELAY) return arm();
+
+				// Let the computation go on. The user will find out that the
+				// device is unable to run the app.
+				if(isTooSlow()) return;
+
+				/// #if DEBUG
+				// We don't kill the worker in debug mode to allow debugging
+				// the issue.
+				console.error("Core computation timeout.");
+				/// #else
+				worker.terminate(); // Terminate immediately in this case
+				resolve({
+					error: {
+						message: "Computation timeout",
+						coreTrace: "",
+						timerDelays: delays,
+					} as CoreError,
+				});
+				/// #endif
+			}, CORE_TIMEOUT);
+		};
+		arm();
 		callWorker<CoreResponse>(worker, request).then(response => {
 			clearTimeout(timeout);
 			resolve(response);

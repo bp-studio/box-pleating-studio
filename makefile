@@ -23,6 +23,12 @@ DEP_dist_mp = $(LIB)/libsimpleomp.a
 
 POST_dist_mp = @node lib/optimizer/post-build.js
 
+# Shared memory reserves the maximum upfront, which fails on some browsers
+# (Safari 16 for example) if it's too large.
+MAXIMUM_MEMORY_dist = 4GB
+MAXIMUM_MEMORY_dist_mp = 2GB
+MAXIMUM_MEMORY_debug = 4GB
+
 LDFLAG_dist = -sENVIRONMENT=worker -sASYNCIFY=1
 LDFLAG_dist_mp = -lsimpleomp -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency -sENVIRONMENT=worker
 LDFLAG_debug = -sENVIRONMENT=node
@@ -41,7 +47,7 @@ LDFLAGS :=\
 	-sALLOW_MEMORY_GROWTH\
 	-sMIN_SAFARI_VERSION=120000\
 	-sASSERTIONS\
-	-sMAXIMUM_MEMORY=4GB\
+	-sMAXIMUM_MEMORY=$(MAXIMUM_MEMORY_$(MODE))\
 	-sEXPORT_ES6=1
 
 WASM := $(TARGET)/$(OUT).js
