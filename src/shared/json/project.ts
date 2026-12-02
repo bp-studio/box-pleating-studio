@@ -92,6 +92,13 @@ export interface CoreError {
 	timeout: number;
 
 	/**
+	 * How late (in milliseconds) the timer fired in each round, in case of a
+	 * computation timeout. A round that fired too late was extended, as the
+	 * device was overloaded or the page was suspended.
+	 */
+	timerDelays?: number[];
+
+	/**
 	 * The most recent completed requests to the Core (oldest first),
 	 * for estimating the computing power of the device.
 	 */
@@ -132,6 +139,12 @@ export interface DeviceInfo {
 	 * SwiftShader) indicates that hardware acceleration is unavailable.
 	 */
 	gpu?: string;
+
+	/**
+	 * The typical frame rate of the recent frames of the workspace, if known.
+	 * A very low one indicates that the device is too slow to run the app.
+	 */
+	fps?: number;
 
 	/** JS heap usage of the main thread in MB (Chromium only). */
 	heap?: { used: number, limit: number };

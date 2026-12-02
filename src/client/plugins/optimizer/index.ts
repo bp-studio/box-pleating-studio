@@ -3,6 +3,7 @@ import { shallowRef } from "vue";
 import { MAX_SHEET_SIZE } from "shared/types/constants";
 import { hasSharedArrayBuffer, isPlaywright } from "app/shared/constants";
 import { display } from "client/screen/display";
+import Analytics from "app/services/analyticsService";
 
 import type { Hierarchy } from "core/design/context/areaTree/utils";
 import type { TreeStructure } from "core/design/context/treeUtils";
@@ -20,9 +21,16 @@ const interruptBuffer = hasSharedArrayBuffer ?
 function initOptimizerWorker(): void {
 	workerReady = Promise.withResolvers<Worker>();
 	const worker = new Worker(new URL("./worker.ts", import.meta.url), { name: "optimizer" });
-	if(interruptBuffer) {
-		workerReady.promise.then(() => worker.postMessage({ command: "buffer", buffer: interruptBuffer }));
-	}
+	workerReady.promise.then(
+		() => {
+			if(interruptBuffer) worker.postMessage({ command: "buffer", buffer: interruptBuffer });
+		},
+		// The failure is handled when the optimizer is used, which shows that
+		// it is unsupported. It must not be left unhandled here, as the
+		// worker initializes during the startup of the app, and any unhandled
+		// rejection at that time is treated as a failure of the entire app.
+		() => { /* */ }
+	);
 
 	worker.onmessage = ev => {
 		const data = parseData(ev);
@@ -36,6 +44,12 @@ function initOptimizerWorker(): void {
 		if("event" in data) {
 			if(data.event == "mp") {
 				mpSupported.value = true;
+			}
+			if(data.event == "loadError") {
+				const { build, message } =
+					data.data as { build: string, message: string };
+				const error = build + ": " + message;
+				Analytics.errorEvent("optimizer_load_error", error);
 			}
 			if(data.event == "initError") {
 				workerReady.reject(new Error("initError"));

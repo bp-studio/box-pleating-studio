@@ -4,6 +4,7 @@ import Rc1Migration from "./migrations/rc1Migration";
 import TrivialMigration from "./migrations/trivialMigration";
 import ProjectMigration from "./migrations/projectMigration";
 import StrategyMigration from "./migrations/strategyMigration";
+import IntegralityCheck from "./checks/integralityCheck";
 import HardLimitCheck from "./checks/hardLimitCheck";
 import { Migration } from "./migration";
 
@@ -43,6 +44,9 @@ Migration.$add(TrivialMigration, "0.7");
  * join can have its own strategy.
  */
 Migration.$add(StrategyMigration, "0.8");
+
+/** Reject corrupted files. */
+Migration.$check(IntegralityCheck);
 
 /** Check for hard limits. */
 Migration.$check(HardLimitCheck);

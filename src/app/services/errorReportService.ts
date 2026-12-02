@@ -1,5 +1,7 @@
 import { isInApp, isLowEndDevice, isOnline, isTouch } from "app/shared/constants";
 import Analytics from "./analyticsService";
+import { getGpu } from "app/utils/gpuUtility";
+import { getFrameRate } from "client/screen/frameRate";
 
 import type { CoreError, DeviceInfo, JProject } from "shared/json/project";
 
@@ -32,6 +34,7 @@ export function getDeviceInfo(projects: number): DeviceInfo {
 		},
 		viewport: { width: innerWidth, height: innerHeight },
 		gpu: getGpu(),
+		fps: getFrameRate(),
 		heap: memory && {
 			used: Math.round(memory.usedJSHeapSize / MB),
 			limit: Math.round(memory.jsHeapSizeLimit / MB),
@@ -41,22 +44,6 @@ export function getDeviceInfo(projects: number): DeviceInfo {
 		visible: document.visibilityState == "visible",
 		focused: document.hasFocus(),
 	};
-}
-
-/** Use a temporary context to avoid interfering with the rendering. */
-function getGpu(): string | undefined {
-	try {
-		const gl = document.createElement("canvas").getContext("webgl");
-		if(!gl) return undefined;
-		const ext = gl.getExtension("WEBGL_debug_renderer_info");
-		const result = String(gl.getParameter(
-			ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER
-		));
-		gl.getExtension("WEBGL_lose_context")?.loseContext();
-		return result;
-	} catch {
-		return undefined;
-	}
 }
 
 /** @see [error.php](../../other/php/error.php) */

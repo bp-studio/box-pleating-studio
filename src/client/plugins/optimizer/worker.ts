@@ -3,22 +3,59 @@
 import { Bridge } from "./bridge";
 
 import type { OptimizerRequest } from "./types";
+import type { OptimizerInstance } from "lib/optimizer/types";
 
-// Decide the wasm build to use
-const module = checkMPSupport() ?
-	await import("lib/optimizer/dist_mp/optimizer") :
-	await import("lib/optimizer/dist/optimizer");
+/** The builds of the optimizer. */
+type Build = "dist_mp" | "dist";
 
-try {
+let interruptResolve = (_: boolean): void => { /* */ };
+let buffer: Uint8Array<ArrayBufferLike>;
+
+/**
+ * Whether the optimizer has initialized. Before that, the errors are collected
+ * as the reason of the failure, instead of being sent as those of solving.
+ */
+let initialized = false;
+let initErrors: string[] = [];
+
+// Decide the wasm build to use. The multi-threaded build could still fail to
+// initialize (for example, Safari 16 fails to reserve the shared memory), in
+// which case we fall back to the single-threaded one.
+const builds: Build[] = checkMPSupport() ? ["dist_mp", "dist"] : ["dist"];
+let bridge: Bridge | undefined;
+for(const build of builds) {
+	try {
+		initErrors = [];
+		// eslint-disable-next-line no-await-in-loop -- tried one by one
+		bridge = new Bridge(await load(build));
+		if(build == "dist_mp") postMessage({ event: "mp" }); // Inform the UI
+		break;
+	} catch(e) {
+		const msg = e instanceof Error ? e.message : String(e);
+		const message = [...initErrors, msg].join("\n");
+		console.log(message);
+		postMessage({ event: "loadError", data: { build, message } });
+	}
+}
+
+if(bridge) listen(bridge);
+else postMessage({ event: "initError" });
+
+async function load(build: Build): Promise<OptimizerInstance> {
+	const module = build == "dist_mp" ?
+		await import("lib/optimizer/dist_mp/optimizer") :
+		await import("lib/optimizer/dist/optimizer");
+
 	// We explicitly pass this to Emscripten, preventing circular reference.
 	const url = new URL("lib/optimizer/dist_mp/optimizer", import.meta.url).toString();
 
-	const instance = await module.default({
+	return module.default({
 		mainScriptUrlOrBlob: url,
 
 		print: (msg: string) => {
 			if(msg.startsWith("NLopt")) {
 				console.log(msg);
+				initialized = true;
 				postMessage({ event: "init" });
 			} else if(msg.startsWith("{")) {
 				postMessage(msg); // Leave the parsing to the main thread
@@ -28,7 +65,10 @@ try {
 				/// #endif
 			}
 		},
-		printErr: (err: string) => postMessage({ error: err }),
+		printErr: (err: string) => {
+			if(initialized) postMessage({ error: err });
+			else initErrors.push(err);
+		},
 
 		////////////////////////////////////////////////////////////////////////
 
@@ -45,11 +85,9 @@ try {
 			return result;
 		},
 	});
-	const bridge = new Bridge(instance);
+}
 
-	let interruptResolve = (_: boolean): void => { /* */ };
-	let buffer: Uint8Array<ArrayBufferLike>;
-
+function listen(optimizer: Bridge): void {
 	addEventListener("message", async event => {
 		const data = event.data as OptimizerRequest;
 		if(data.command == "buffer") {
@@ -66,7 +104,7 @@ try {
 				/// #endif
 
 				console.time("optimize");
-				const result = await bridge.solve(data);
+				const result = await optimizer.solve(data);
 				console.log(result);
 				console.timeEnd("optimize");
 
@@ -77,10 +115,6 @@ try {
 			}
 		}
 	});
-} catch(e) {
-	const msg = e instanceof Error ? e.message : "unknown error";
-	console.log(msg);
-	postMessage({ event: "initError" });
 }
 
 /**
@@ -100,10 +134,6 @@ function checkMPSupport(): boolean {
 		const url = URL.createObjectURL(blob);
 		const worker = new Worker(url);
 		worker.terminate();
-
-		// Inform the UI that MP is supported
-		postMessage({ event: "mp" });
-
 		return true;
 	} catch {
 		return false;

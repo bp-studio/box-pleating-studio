@@ -223,8 +223,40 @@ export class Repository implements ISerializable<JRepository | undefined> {
 				if(!quadrant.$checkValidity(this.$nodeSet)) return false;
 			}
 		}
-		return true;
+		return !this._hasCrossingJunctions();
 	}
+
+	/**
+	 * Whether the tips of two {@link ValidJunction}s among four distinct flaps
+	 * are connected by crossing segments, in which case there cannot be any
+	 * pattern, as the ridges (including the diagonal ones leading to the
+	 * devices) would cross each other, even if the devices themselves do not
+	 * overlap.
+	 */
+	private _hasCrossingJunctions(): boolean {
+		const segments = this.$junctions.map(j =>
+			[j.c[0], j.c[2]].map(c => {
+				const node = State.m.$tree.$nodes[c.e as NodeId]!;
+				return { e: c.e, ...node.$AABB.$points[c.q!] };
+			})
+		);
+		for(const [i, [a1, b1]] of segments.entries()) {
+			for(const [a2, b2] of segments.slice(i + 1)) {
+				const shared = [a2.e, b2.e].some(e => e == a1.e || e == b1.e);
+				if(shared) continue;
+				if(
+					side(a1, b1, a2) * side(a1, b1, b2) < 0 &&
+					side(a2, b2, a1) * side(a2, b2, b1) < 0
+				) return true;
+			}
+		}
+		return false;
+	}
+}
+
+/** The side of {@link p} relative to the line from {@link a} to {@link b}. */
+function side(a: IPoint, b: IPoint, p: IPoint): number {
+	return Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
 }
 
 interface CreateQuadrantResult {

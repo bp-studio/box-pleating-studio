@@ -7,6 +7,7 @@ import { useControlEventBoundary } from "./controlEventBoundary";
 import { ScrollView } from "./scrollView";
 import { useRenderer } from "./renderer";
 import { setup } from "./contextManager";
+import { recordFrame } from "./frameRate";
 
 import type { FederatedPointerEvent, Renderer } from "pixi.js";
 import type { ControlEventBoundary } from "./controlEventBoundary";
@@ -58,7 +59,10 @@ namespace Display {
 
 		// Create ticker
 		ticker = new Ticker();
-		ticker.add(() => renderer.render(stage));
+		ticker.add(() => {
+			recordFrame(ticker.elapsedMS);
+			renderer.render(stage);
+		});
 
 		watch(ProjectService.project, project => toggle(project != null));
 	}
