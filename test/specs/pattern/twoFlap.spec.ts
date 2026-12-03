@@ -18,6 +18,18 @@ describe("Two flap patterns", () => {
 		}
 	});
 
+	it("Finds universal GPS patterns of large prime overlaps efficiently", () => {
+		// The overlap is 2927 x 2927, where 2927 is a prime, so the pieces
+		// fit only if the overlap is scaled up by thousands. Trying the scales
+		// one by one would take minutes.
+		generateFromFlaps([
+			{ id: 1, x: 0, y: 0, radius: 1 },
+			{ id: 2, x: 7072, y: 7072, radius: 9998 },
+		]);
+		const device = expectRepo("1,2", 1, 2, 1)[0];
+		expect(device.$gadgets[0].pieces.length).to.equal(2, "Universal GPS has two pieces");
+	});
+
 	it("Find double relay patterns", () => {
 		for(const [a, b] of TWO_PERMUTATION) {
 			generateFromFlaps([
