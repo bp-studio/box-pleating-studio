@@ -8,6 +8,7 @@ import { ScrollController } from "./controllers/scrollController";
 import { Migration } from "./patches";
 import { parseEdges, parseFlaps } from "shared/utils/treeString";
 
+import type { Draggable } from "./base/draggable";
 import type { IDragController } from "./controllers/dragController";
 import type { ISelectionController } from "./controllers/selectionController";
 import type HistoryManager from "./project/changes/history";
@@ -75,6 +76,40 @@ export const history = {
 		ProjectController.all().forEach(p => p.history.$notifySave());
 	},
 };
+
+////////////////////////////////////////////////////////////////////////////////
+// e2e methods
+////////////////////////////////////////////////////////////////////////////////
+
+export async function waitForUpdate(): Promise<void> {
+	const proj = projects.current.value;
+	if(!proj) return;
+	await proj.design.$batchUpdateManager.$updateComplete;
+}
+
+export function getSelectionTag(): string | undefined {
+	return selection.selections[0]?.$tag;
+}
+
+export function getX(): number {
+	return (selection.selections[0] as Draggable)?.$location.x ?? NaN;
+}
+
+export function getVertices(): Record<number, IPoint> {
+	const result: Record<number, IPoint> = {};
+	const proj = projects.current.value;
+	if(proj) {
+		for(const v of proj.design.tree.$vertices) {
+			result[v.id] = { ...v.$location };
+		}
+	}
+	return result;
+}
+
+export function getFlap(i: number) {
+	const flaps = projects.current.value?.design.layout.$flaps ?? [];
+	return [...flaps].find(f => f.id == i)?.toJSON();
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Debug methods

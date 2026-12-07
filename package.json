@@ -1,7 +1,7 @@
 {
 	"name": "box-pleating-studio",
 	"version": "0.8.8",
-	"app_version": "1938",
+	"app_version": "1939",
 	"private": true,
 	"description": "Super-complex origami design made easy!",
 	"keywords": [
@@ -65,6 +65,7 @@
 	"devDependencies": {
 		"@aaroon/workbox-rspack-plugin": "^1.0.1",
 		"@mutsuntsai/eslint": "^1.6.0",
+		"@mutsuntsai/rsbuild-plugin-mangle-props": "^0.2.2",
 		"@mutsuntsai/rsbuild-plugin-vue-ssg": "^2.0.1",
 		"@mutsuntsai/rsbuild-utils": "^1.0.1",
 		"@playwright/test": "^1.65.2",

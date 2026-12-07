@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { defineConfig } from "@rsbuild/core";
 import { pluginVue } from "@rsbuild/plugin-vue";
 import { pluginVueSSG } from "@mutsuntsai/rsbuild-plugin-vue-ssg";
+import { pluginMangleProps } from "@mutsuntsai/rsbuild-plugin-mangle-props";
 import { pluginCheckSyntax } from "@rsbuild/plugin-check-syntax";
 import { pluginAssetsRetry } from "@rsbuild/plugin-assets-retry";
 import { InjectManifest } from "@aaroon/workbox-rspack-plugin";
@@ -225,6 +226,16 @@ export default defineConfig({
 			excludeOutput: /optimizer/,
 		}),
 		pluginPreloadLocale(),
+		pluginMangleProps({
+			// To diagnose problems caused by mangling, set `debug: true`.
+			report: "build/mangle-report.json",
+			// E2E tests access internal properties with `page.evaluate()`.
+			reserveFrom: ["e2e"],
+			// Mangle names that are also used in dependencies,
+			// as long as the types show that they are not the same properties.
+			tsconfig: ["app", "client", "core", "shared"]
+				.map(dir => `src/${dir}/tsconfig.json`),
+		}),
 		pluginAssetsRetry({
 			addQuery: true,
 			max: 2,
