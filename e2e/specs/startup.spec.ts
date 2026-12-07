@@ -43,6 +43,11 @@ test.describe("GPU disabled", () => {
 		await expect(resource).toContainText("about:support");
 		await expect(resource).toContainText("WebGPU: not supported");
 
+		// The diagnosis information must be selectable for reporting.
+		await resource.locator("code").first().dblclick();
+		const selected = await page.evaluate(() => String(getSelection()));
+		expect(selected).not.toBe("");
+
 		// toBeVisible() doesn't check if the element is covered by others,
 		// so we check that the message is actually on top.
 		const box = (await title.boundingBox())!;

@@ -78,8 +78,20 @@ body.mac .not-mac {
  * Disable long-press selecting
  *********************************************/
 
-*:not(input, textarea, .requirement) {
+*:not(input, textarea) {
 	user-select: none;
+}
+
+// Error messages must be selectable, so that users can copy the diagnosis
+// information into their reports. The descendants need to be matched as well,
+// since the rule above applies to every element individually.
+#requirement,
+#resource,
+.error-message {
+	&,
+	* {
+		user-select: text;
+	}
 }
 
 /*********************************************
