@@ -9,7 +9,7 @@ import { options } from "client/options";
 import { callWorker } from "app/utils/workerUtility";
 import { isIOS, isLowEndDevice } from "app/shared/constants";
 import { isSoftwareRendering } from "app/utils/gpuUtility";
-import { getFrameRate } from "client/screen/frameRate";
+import { getFrameRate } from "app/utils/frameRateUtility";
 
 import type { Route, CoreResponse, ErrorResponse, CoreRequest } from "core/routes";
 import type { CoreCallRecord, CoreError, JProject, JProjectLike, ProjId } from "shared/json";
