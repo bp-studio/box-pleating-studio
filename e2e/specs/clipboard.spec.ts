@@ -87,25 +87,13 @@ test("Shows a toast if nothing is copied", async ({ page }) => {
 	await expect(page.getByText("Vertices: 1 / 3")).toBeInViewport();
 });
 
-async function getVertices(page: Page): Promise<Record<number, IPoint>> {
-	return await page.evaluate(() => {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const bp = (window as any).bp;
-		const result: Record<number, IPoint> = {};
-		for(const v of bp.projects.current.value.design.tree.$vertices) {
-			result[v.id] = { ...v.$location };
-		}
-		return result;
-	});
-}
-
 test("Keeps the relative locations of the pasted vertices", async ({ page }) => {
 	const studio = new StudioPage(page);
 	await studio.newProject();
 	await studio.mouse.click(10, 7);
 	await page.getByRole("button", { name: "Add leaf" }).click();
 	await expect(page.getByText("Vertices: 1 / 4")).toBeInViewport();
-	const before = await getVertices(page);
+	const before = await studio.getVertices();
 
 	// Copy vertices 2 and 3, and paste them under vertex 1
 	await studio.mouse.click(10, 7);
@@ -117,7 +105,7 @@ test("Keeps the relative locations of the pasted vertices", async ({ page }) => 
 	await page.keyboard.press("Control+v");
 	await expect(page.getByText("Vertices: 2 / 6")).toBeInViewport();
 
-	const after = await getVertices(page);
+	const after = await studio.getVertices();
 	expect(after[5].x - after[4].x).toBe(before[3].x - before[2].x);
 	expect(after[5].y - after[4].y).toBe(before[3].y - before[2].y);
 	const key = (p: IPoint): string => `${p.x},${p.y}`;
@@ -138,5 +126,5 @@ test("Brings the pasted vertices onto the sheet", async ({ page }) => {
 	await page.keyboard.press("Control+c");
 	await page.keyboard.press("Control+v");
 	await expect(page.getByText("Vertices: 1 / 4")).toBeInViewport();
-	expect((await getVertices(page))[3]).toEqual({ x: 10, y: 20 });
+	expect((await studio.getVertices())[3]).toEqual({ x: 10, y: 20 });
 });

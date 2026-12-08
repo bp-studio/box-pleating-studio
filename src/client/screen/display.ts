@@ -7,7 +7,7 @@ import { useControlEventBoundary } from "./controlEventBoundary";
 import { ScrollView } from "./scrollView";
 import { useRenderer } from "./renderer";
 import { setup } from "./contextManager";
-import { recordFrame } from "./frameRate";
+import { recordFrame } from "app/utils/frameRateUtility";
 
 import type { FederatedPointerEvent, Renderer } from "pixi.js";
 import type { ControlEventBoundary } from "./controlEventBoundary";

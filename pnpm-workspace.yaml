@@ -12,6 +12,9 @@ overrides:
 peerDependencyRules:
   allowAny:
     - eslint
+  allowedVersions:
+    # Unmaintained since 2023, but works with TypeScript 6
+    eslint-plugin-typescript-compat>typescript: ">=5"
 publicHoistPattern:
   - "@rspack/core"
   - "@popperjs/core"

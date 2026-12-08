@@ -3,7 +3,6 @@ import { StudioPage } from "../utils/studioPage";
 import { GuanYu } from "../sample/sample";
 
 import type { Page } from "@playwright/test";
-import type { Draggable } from "client/base/draggable";
 
 test.beforeEach(({ page }) => page.goto(GuanYu));
 
@@ -23,7 +22,10 @@ async function dragInCircles(page: Page): Promise<StudioPage> {
 	for(let i = 0; i <= steps * laps; i++) {
 		const angle = (2 * Math.PI * i) / steps;
 		// eslint-disable-next-line no-await-in-loop
-		await studio.mouse.move(cx + r * Math.cos(angle), cy + r * Math.sin(angle));
+		await studio.mouse.move(
+			cx + r * Math.cos(angle),
+			cy + r * Math.sin(angle)
+		);
 	}
 	expect(await studio.getX()).toBe(40);
 	expect(await studio.getCanUndo()).toBe(true);
@@ -73,7 +75,7 @@ test("Undo right after an update is sent", async ({ page }) => {
 		const init = { clientX: pt.x, clientY: pt.y };
 		document.dispatchEvent(new MouseEvent("mousemove", init));
 		document.dispatchEvent(new MouseEvent("mouseup", init));
-		const x = (bp.selection.selections[0] as Draggable).$location.x;
+		const x = bp.getX();
 		bp.history.undo();
 		return x;
 	});

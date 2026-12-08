@@ -1,8 +1,10 @@
 import { expect } from "@playwright/test";
 
+import type { JFlap } from "shared/json/components";
 import type { Draggable } from "client/base/draggable";
 import type { JSHandle, Mouse, Page } from "@playwright/test";
 import type * as Studio from "client/main";
+import type { Flap } from "client/project/components/layout/flap";
 
 type BPStudio = typeof Studio;
 
@@ -15,7 +17,8 @@ export class StudioPage {
 		this.mouse = new Proxy(this.page.mouse, {
 			get: (target, p, receiver) => {
 				if(p == "click" || p == "move") {
-					return async (...args: Parameters<Mouse[typeof p]>): Promise<void> => {
+					return async (...args: Parameters<Mouse[typeof p]>):
+					Promise<void> => {
 						const bpHandle = await this.getHandle();
 						const pt = await this.page.evaluate(
 							([bp, x, y]) => bp.resolveCoordinate({ x, y }),
@@ -54,19 +57,16 @@ export class StudioPage {
 	/** Wait for the core to complete updating */
 	public async update(): Promise<void> {
 		const bpHandle = await this.getHandle();
-		await this.page.evaluate(
-			bp => bp.projects.current.value!.design.$batchUpdateManager.$updateComplete,
-			bpHandle
-		);
+		await this.page.evaluate(bp => bp.waitForUpdate(), bpHandle);
 	}
 
-	/** Get the x-coordinate of the location of the selected {@link Draggable}. */
+	/**
+	 * Get the x-coordinate of the location of the selected
+	 * {@link Draggable}.
+	 */
 	public async getX(): Promise<number> {
 		const bpHandle = await this.getHandle();
-		return await this.page.evaluate(
-			bp => (bp.selection.selections[0] as Draggable)?.$location.x ?? NaN,
-			bpHandle
-		);
+		return await this.page.evaluate(bp => bp.getX(), bpHandle);
 	}
 
 	public async getCanUndo(): Promise<boolean> {
@@ -86,15 +86,33 @@ export class StudioPage {
 
 	public async getTag(): Promise<string | undefined> {
 		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(bp => bp.getSelectionTag(), bpHandle);
+	}
+
+	public async getVertices(): Promise<Record<number, IPoint>> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(bp => bp.getVertices(), bpHandle);
+	}
+
+	public async getFlap(id: number) {
+		const bpHandle = await this.getHandle();
 		return await this.page.evaluate(
-			bp => bp.selection.selections[0]?.$tag,
+			([bp, i]) => bp.getFlap(i),
+			[bpHandle, id] as const
+		);
+	}
+
+	public async getSelectedFlap(): Promise<JFlap> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(
+			bp => (bp.selection.selections[0] as Flap).toJSON(),
 			bpHandle
 		);
 	}
 
-	/////////////////////////////////////////////////////////////////////////////////////////////////////
+	////////////////////////////////////////////////////////////////////////////
 	// Private methods
-	/////////////////////////////////////////////////////////////////////////////////////////////////////
+	////////////////////////////////////////////////////////////////////////////
 
 	private _handle: JSHandle<BPStudio> | undefined;
 

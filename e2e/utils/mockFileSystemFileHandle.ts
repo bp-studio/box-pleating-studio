@@ -26,20 +26,28 @@ export class MockFileSystemFileHandle implements FileSystemFileHandle {
 		}));
 	}
 
-	isSameEntry(other: FileSystemHandle | MockFileSystemFileHandle): Promise<boolean> {
+	isSameEntry(
+		other: FileSystemHandle | MockFileSystemFileHandle
+	): Promise<boolean> {
 		// Simple reference equality check
 		return Promise.resolve(this === other);
 	}
 
-	queryPermission(_descriptor?: FileSystemHandlePermissionDescriptor): Promise<PermissionState> {
+	queryPermission(
+		_descriptor?: FileSystemHandlePermissionDescriptor
+	): Promise<PermissionState> {
 		return Promise.resolve("granted");
 	}
 
-	requestPermission(_descriptor?: FileSystemHandlePermissionDescriptor): Promise<PermissionState> {
+	requestPermission(
+		_descriptor?: FileSystemHandlePermissionDescriptor
+	): Promise<PermissionState> {
 		return Promise.resolve("granted");
 	}
 
-	createWritable(_options?: FileSystemCreateWritableOptions): Promise<FileSystemWritableFileStream> {
+	createWritable(
+		_options?: FileSystemCreateWritableOptions
+	): Promise<FileSystemWritableFileStream> {
 		// Mock implementation - not used in our tests
 		throw new Error("createWritable not implemented in mock");
 	}

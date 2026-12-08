@@ -1,7 +1,7 @@
 import { isInApp, isLowEndDevice, isOnline, isTouch } from "app/shared/constants";
 import Analytics from "./analyticsService";
 import { getGpu } from "app/utils/gpuUtility";
-import { getFrameRate } from "client/screen/frameRate";
+import { getFrameRate } from "app/utils/frameRateUtility";
 
 import type { CoreError, DeviceInfo, JProject } from "shared/json/project";
 

@@ -3,7 +3,6 @@ import { StudioPage } from "../utils/studioPage";
 import { GuanYu } from "../sample/sample";
 
 import type { Page } from "@playwright/test";
-import type { JFlap } from "shared/json";
 
 async function clickMenu(page: Page, name: RegExp): Promise<void> {
 	await page.getByRole("menuitem", { name: "Edit" }).click();
@@ -17,23 +16,6 @@ async function drag(
 	await studio.page.mouse.down();
 	await studio.mouse.move(to.x, to.y, { steps: 5 });
 	await studio.page.mouse.up();
-}
-
-async function getSelectedFlap(page: Page): Promise<JFlap> {
-	return await page.evaluate(() => {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const bp = (window as any).bp;
-		return bp.selection.selections[0].toJSON();
-	});
-}
-
-async function getFlap(page: Page, id: number): Promise<JFlap> {
-	return await page.evaluate(i => {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const bp = (window as any).bp;
-		const flaps = bp.projects.current.value.design.layout.$flaps;
-		return [...flaps].find(f => f.id == i).toJSON();
-	}, id);
 }
 
 test("Rotates the selected vertices about their center", async ({ page }) => {
@@ -90,8 +72,8 @@ test("Shifts the selected flaps back into the sheet", async ({ page }) => {
 	await studio.update();
 	await studio.mouse.click(42, 24);
 	expect(await studio.getTag()).toBe("f41");
-	expect(await getSelectedFlap(page)).toMatchObject({ x: 42, y: 24 });
-	expect(await getFlap(page, 47)).toMatchObject({ x: 48, y: 24 });
+	expect(await studio.getSelectedFlap()).toMatchObject({ x: 42, y: 24 });
+	expect(await studio.getFlap(47)).toMatchObject({ x: 48, y: 24 });
 
 	await page.keyboard.press("Control+z");
 	await studio.update();
@@ -109,7 +91,7 @@ test("Swaps the width and the height of a rotated flap", async ({ page }) => {
 	expect(await studio.getTag()).toBe("f8");
 	await clickMenu(page, /Rotate right$/);
 	await studio.update();
-	const { x, y, width, height } = await getSelectedFlap(page);
+	const { x, y, width, height } = await studio.getSelectedFlap();
 	expect({ x, y, width, height })
 		.toEqual({ x: 0, y: 29, width: 10, height: 7 });
 });
