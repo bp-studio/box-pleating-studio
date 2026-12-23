@@ -1,4 +1,4 @@
-import { computed, shallowReactive, watch, watchEffect } from "vue";
+import { computed, shallowReactive, shallowRef, watch, watchEffect } from "vue";
 import { Graphics, Rectangle } from "pixi.js";
 
 import { Draggable } from "client/base/draggable";
@@ -73,6 +73,12 @@ export namespace SelectionController {
 	let dragSelectables: DragSelectable[];
 
 	let view: Graphics;
+
+	/**
+	 * Whether drag-selection is in progress. It is reactive, as the resize
+	 * handles of the flaps are hidden in the meantime.
+	 */
+	export const $isDragSelecting = shallowRef(false);
 
 	export function $init(): void {
 		// Creates the drag selection view.
@@ -233,6 +239,7 @@ export namespace SelectionController {
 		const result = view.visible;
 		if(result && cancel) clear();
 		view.visible = false;
+		$isDragSelecting.value = false;
 		display.$setInteractive(true);
 		establishedSelections.clear();
 		dragSelectables = [];
@@ -262,6 +269,7 @@ export namespace SelectionController {
 			}
 			Analytics.input("select", "box");
 			view.visible = true;
+			$isDragSelecting.value = true;
 			display.$setInteractive(false);
 			dragSelectables = [...sheet.$controls].filter(
 				(c: Control): c is DragSelectable =>

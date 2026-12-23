@@ -48,7 +48,7 @@ export namespace ScrollController {
 
 		display.scrollView.$onScroll(() => {
 			// By the wheel, the touchpad, the keyboard, or the scrollbar
-			Analytics.input("pan", "scroll", true);
+			Analytics.input("pan", "scroll", { burst: true });
 		});
 
 		// The viewport might have changed while the sheet was inactive,

@@ -93,6 +93,8 @@ namespace StudioService {
 	export const draggableSelected =
 		proxy(() => bp.selection.draggables.value.length > 0, false);
 	export const isDragging = proxy(() => bp.drag.isDragging.value, false);
+	export const resizingFlap =
+		proxy(() => bp.drag.resizingFlap.value, null);
 	export const shouldTakeOverContextHandling =
 		proxy(() => bp.shouldTakeOverContextHandling, () => false);
 
@@ -194,8 +196,8 @@ namespace StudioService {
 	export function copyPNG(): Promise<void> {
 		return bp.copyPNG();
 	}
-	/** @returns Whether the action is successful. */
-	export function dragByKey(key: DirectionKey): boolean {
+	/** @returns What is moved, or `null` if nothing is moved. */
+	export function dragByKey(key: DirectionKey): string | null {
 		return bp.drag.dragByKey(key);
 	}
 }

@@ -95,7 +95,7 @@ export namespace ZoomController {
 
 	/** Zoom the given sheet (the one under the cursor) by the wheel. */
 	export function $wheel(event: WheelEvent, sheet: Sheet): void {
-		Analytics.input("zoom", "wheel", true);
+		Analytics.input("zoom", "wheel", { burst: true });
 		const steps = Math.round(sheet.zoom * event.deltaY / DELTA_SCALE);
 		$zoom(
 			sheet.zoom - steps * STEP,

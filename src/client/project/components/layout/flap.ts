@@ -9,8 +9,10 @@ import { Direction, quadrantNumber } from "shared/types/direction";
 import { style } from "client/services/styleService";
 import { ScaledSmoothGraphics } from "client/utils/scaledSmoothGraphics";
 import { SelectionController } from "client/controllers/selectionController";
-import { constrainFlap, getDots } from "../grid/constrain";
+import { constrainFlap, countTipsOutside, getDots } from "../grid/constrain";
+import { FlapHandles } from "./flapHandles";
 
+import type { FlapGeometry } from "../grid/constrain";
 import type { Grid } from "../grid/grid";
 import type { LabelView } from "client/utils/label";
 import type { GraphicsLike, SmoothGraphicsLike } from "client/utils/contourUtil";
@@ -53,6 +55,9 @@ export class Flap extends Independent
 	 */
 	private _drawParams: Readonly<JFlap>;
 
+	/** The radius used for drawing, for the same reason as above. */
+	private _drawRadius: number;
+
 	public readonly $vertex: Vertex;
 	public readonly $edge: Edge;
 	private readonly _layout: Layout;
@@ -63,6 +68,7 @@ export class Flap extends Independent
 	private readonly _ridge: SmoothGraphics;
 	private readonly _circle: SmoothGraphics;
 	private readonly _hinge: SmoothGraphics;
+	public readonly $handles: FlapHandles = new FlapHandles();
 
 	/** Keep a record of the last updated location during fast dragging. */
 	private _lastLocation: IPoint | undefined;
@@ -86,6 +92,7 @@ export class Flap extends Independent
 		this.$vertex = vertex;
 		this.$edge = edge;
 		this._drawParams = this.toJSON();
+		this._drawRadius = edge.length;
 
 		const layers = sheet.$layers;
 		this._dots = this.$addRootObject(
@@ -104,9 +111,12 @@ export class Flap extends Independent
 		);
 		this.$label =
 			this.$addRootObject(new Label(sheet), layers[Layer.label]);
+		this.$addRootObject(this.$handles.$container, layers[Layer.handle]);
 		this.$setupHit(this._shade);
 
-		this.$reactDraw(this._draw, this._drawShade, this._drawLabel);
+		this.$reactDraw(
+			this._draw, this._drawShade, this._drawLabel, this._drawHandles
+		);
 	}
 
 	public toJSON(): JFlap {
@@ -241,6 +251,31 @@ export class Flap extends Independent
 		});
 	}
 
+	/**
+	 * Resize by dragging the handles. Unlike {@link $manipulate}, this
+	 * keeps track of the original location in rapid firing like
+	 * {@link _move}, and records the changes in the same way across the
+	 * whole dragging, so that they are combined into one step.
+	 */
+	public $resize(g: FlapGeometry): void {
+		this.radius = g.radius;
+		const { width, height } = g;
+		const location = { x: g.x, y: g.y };
+		const w = this._width.value;
+		const h = this._height.value;
+		this._lastLocation ||= this._location;
+		this._location = location;
+		this._width.value = width;
+		this._height.value = height;
+		this.$project.design.$batchUpdateManager.$addFlap(this, () => {
+			const history = this.$project.history;
+			if(w != width) history.$fieldChange(this, "width", w, width, false);
+			if(h != height) history.$fieldChange(this, "height", h, height, false);
+			history.$move(this, location, this._lastLocation);
+			this._lastLocation = undefined;
+		});
+	}
+
 	protected override _move(x: number, y: number): Promise<void> {
 		const location = { x, y };
 		this._lastLocation ||= this._location;
@@ -262,18 +297,25 @@ export class Flap extends Independent
 	 * it needs to be exactly at the moment data is sent to the Core.
 	 */
 	public $updateDrawParams(): JFlap {
+		this.$updateDrawRadius();
 		return this._drawParams = this.toJSON();
+	}
+
+	/** Same as {@link $updateDrawParams}, when the edge is sent to the Core. */
+	public $updateDrawRadius(): void {
+		this._drawRadius = this.radius;
 	}
 
 	public $redraw(data: GraphicsData): void {
 		this.$graphics = data;
 		this._drawLabel();
 		this._draw();
+		this._drawHandles();
 	}
 
 	public $drawCircle(graphics: GraphicsLike): void {
 		const { x, y, width: w, height: h } = this._drawParams;
-		const r = this.$edge.length;
+		const r = this._drawRadius;
 		graphics.roundRect(x - r, y - r, w + r + r, h + r + r, r);
 	}
 
@@ -295,9 +337,23 @@ export class Flap extends Independent
 	}
 
 	private _drawShade(): void {
-		if(this.$appearsSelected) this._shade.alpha = style.shade.alpha;
-		else if(this.$hovered) this._shade.alpha = style.shade.hover;
+		// Fades when a handle has the focus, so that it stands out.
+		const focused = this.$handles.$focused.value;
+		const shade = style.shade;
+		if(this.$appearsSelected && !focused) this._shade.alpha = shade.alpha;
+		else if(this.$hovered || focused) this._shade.alpha = shade.hover;
 		else this._shade.alpha = 0;
+	}
+
+	/** Draw the resize handles around the hinge rectangle. */
+	private _drawHandles(): void {
+		const { x, y, width: w, height: h } = this._drawParams;
+		const rect = this.$selected ?
+			{ left: x, right: x + w, bottom: y, top: y + h } : null;
+		this.$handles.$draw(
+			rect, this._drawRadius, this.$sheet.$scale, style.hinge.color,
+			this._sheet.grid.$getBorderPath()
+		);
 	}
 
 	private _drawLabel(): void {
@@ -344,8 +400,7 @@ export class Flap extends Independent
 	): boolean {
 		if(this.$project.history.$isLocked) return true;
 		// At most one tip may go beyond the range of the sheet.
-		return getDots(this._location, w, h)
-			.filter(p => !grid.$contains(p))
-			.length <= 1;
+		const contains = (p: IPoint): boolean => grid.$contains(p);
+		return countTipsOutside(this._location, w, h, contains) <= 1;
 	}
 }

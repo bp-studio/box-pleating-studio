@@ -8,15 +8,24 @@
 				</span>
 			</div>
 			<template v-if="Studio.project.design.mode == 'layout'">
-				<div style="width: 100px;">
+				<div style="width: 100px;" :class="{ resizing: Studio.resizingFlap }">
 					{{ $t('panel.flaps.type') }}: {{ flapCount }}
 				</div>
-				<div style="width: 100px;">
+				<div style="width: 100px;" :class="{ resizing: Studio.resizingFlap }">
 					{{ $t('panel.rivers.type') }}: {{ Studio.project.design.layout.riverCount }}
 				</div>
-				<div v-if="Studio.project.design.layout.invalidCount" style="width: 200px;">
+				<div
+					v-if="Studio.project.design.layout.invalidCount"
+					style="width: 200px;"
+					:class="{ resizing: Studio.resizingFlap }"
+				>
 					<span class="text-danger"><i class="fas fa-exclamation-triangle"/></span>
 					{{ $t('status.invalid') }}: {{ Studio.project.design.layout.invalidCount }}
+				</div>
+				<div v-if="Studio.resizingFlap">
+					{{ $t('panel.flap.radius') }}: {{ Studio.resizingFlap.radius }},
+					{{ $t('panel.flap.width') }}: {{ Studio.resizingFlap.width }},
+					{{ $t('panel.flap.height') }}: {{ Studio.resizingFlap.height }}
 				</div>
 			</template>
 			<div v-else style="width: 200px;">
@@ -49,3 +58,12 @@
 	});
 
 </script>
+
+<style scoped>
+	/* Make room for the dimensions of the resizing flap in the mobile layout */
+	@media (width <= 100vh), (width < 700px) {
+		.resizing {
+			display: none;
+		}
+	}
+</style>

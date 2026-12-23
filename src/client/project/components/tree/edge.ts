@@ -82,7 +82,7 @@ export class Edge extends Control implements LabelView, ISerializable<JEdge> {
 		this._length.value = v;
 		this.$project.history.$fieldChange(this, "length", oldValue, v, false);
 		const manager = this.$project.design.$batchUpdateManager;
-		FieldCommand.$setterPromise = manager.$addEdge(this.toJSON());
+		FieldCommand.$setterPromise = manager.$addEdge(this);
 	}
 
 	////////////////////////////////////////////////////////////////////////////

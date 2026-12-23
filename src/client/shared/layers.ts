@@ -16,6 +16,7 @@ export enum Layer {
 	dot,
 	vertex,
 	label,
+	handle,
 }
 
 interface ILayerOptions {
@@ -45,6 +46,7 @@ export const LayerOptions: Record<Layer, ILayerOptions> = {
 	[Layer.dot]: {},
 	[Layer.vertex]: { interactive: true },
 	[Layer.label]: {},
+	[Layer.handle]: { interactive: true },
 };
 
 /**

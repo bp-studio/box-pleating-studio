@@ -1,12 +1,15 @@
 import { expect } from "@playwright/test";
 
-import type { JFlap } from "shared/json/components";
+import type { JFlap, JSheet } from "shared/json/components";
+import type { DesignMode } from "shared/json";
 import type { Draggable } from "client/base/draggable";
 import type { JSHandle, Mouse, Page } from "@playwright/test";
 import type * as Studio from "client/main";
 import type { Flap } from "client/project/components/layout/flap";
 
 type BPStudio = typeof Studio;
+
+type ResizeHandle = ReturnType<BPStudio["getHandles"]>[number];
 
 export class StudioPage {
 
@@ -110,9 +113,85 @@ export class StudioPage {
 		);
 	}
 
+	/** The radius of the selected flap. */
+	public async getRadius(): Promise<number> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(bp => bp.getRadius(), bpHandle);
+	}
+
+	public async getSheet(mode: DesignMode): Promise<JSheet | undefined> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(
+			([bp, m]) => bp.getSheet(m),
+			[bpHandle, mode] as const
+		);
+	}
+
+	public async getSelectionCount(): Promise<number> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(
+			bp => bp.selection.selections.length, bpHandle
+		);
+	}
+
+	/**
+	 * Select all objects in the current view. Unlike pressing Ctrl+A, this
+	 * doesn't depend on the keyboard focus.
+	 */
+	public async selectAll(): Promise<void> {
+		const bpHandle = await this.getHandle();
+		await this.page.evaluate(bp => bp.selection.selectAll(), bpHandle);
+	}
+
+	/** The visible resize handles of the flaps, in grid coordinates. */
+	public async getResizeHandles(): Promise<ResizeHandle[]> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(bp => bp.getHandles(), bpHandle);
+	}
+
+	/** Tap at the given grid coordinates. */
+	public async tap(x: number, y: number): Promise<void> {
+		const bpHandle = await this.getHandle();
+		const pt = await this.page.evaluate(
+			([bp, px, py]) => bp.resolveCoordinate({ x: px, y: py }),
+			[bpHandle, x, y] as const
+		);
+		await this.page.touchscreen.tap(pt.x, pt.y);
+	}
+
+	/** Tap on the resize handle of the given direction. */
+	public async tapResizeHandle(dir: IPoint): Promise<void> {
+		const { x, y } = await this.getResizeHandleCenter(dir);
+		await this.tap(x, y);
+	}
+
+	/** The direction of the focused resize handle, if any. */
+	public async getFocusedHandle(): Promise<IPoint | null> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(bp => bp.getFocusedHandle(), bpHandle);
+	}
+
+	/** Drag the resize handle of the given direction by the given vector. */
+	public async dragResizeHandle(dir: IPoint, v: IPoint): Promise<void> {
+		const { x, y } = await this.getResizeHandleCenter(dir);
+		await this.mouse.move(x, y);
+		await this.page.mouse.down();
+		await this.mouse.move(x + v.x, y + v.y, { steps: 5 });
+		await this.page.mouse.up();
+		await this.update();
+	}
+
 	////////////////////////////////////////////////////////////////////////////
 	// Private methods
 	////////////////////////////////////////////////////////////////////////////
+
+	private async getResizeHandleCenter(dir: IPoint): Promise<IPoint> {
+		const handles = await this.getResizeHandles();
+		const target =
+			handles.find(h => h.handle.x == dir.x && h.handle.y == dir.y);
+		expect(target).toBeDefined();
+		return target!.center;
+	}
 
 	private _handle: JSHandle<BPStudio> | undefined;
 

@@ -2,7 +2,6 @@ import { getOrSetEmptyArray } from "shared/utils/map";
 import Analytics from "app/services/analyticsService";
 
 import type { UpdateRequest } from "core/controller/designController";
-import type { JEdge } from "shared/json/tree";
 import type { CoreManager } from "./coreManager";
 import type { Flap } from "./components/layout/flap";
 import type { Edge } from "./components/tree/edge";
@@ -28,7 +27,8 @@ export class BatchUpdateManager {
 	/** The current {@link Promise} for flap updating process. */
 	private _updatePromise: Promise<void> | undefined;
 
-	private readonly _pendingEdges: JEdge[] = [];
+	/** The edges that are about to be updated. */
+	private readonly _pendingEdges = new Set<Edge>();
 
 	/**
 	 * Whether any flap update has been sent to the Core in dragging mode since
@@ -56,8 +56,8 @@ export class BatchUpdateManager {
 	}
 
 	/** Register an update for an {@link Edge}. */
-	public $addEdge(edge: JEdge): Promise<void> {
-		this._pendingEdges.push(edge);
+	public $addEdge(edge: Edge): Promise<void> {
+		this._pendingEdges.add(edge);
 		return this._setupPromise();
 	}
 
@@ -102,17 +102,23 @@ export class BatchUpdateManager {
 		this._updatePromise = undefined;
 		const request: UpdateRequest = {
 			flaps: [],
-			edges: this._pendingEdges.concat(),
+			edges: [],
 			dragging: project.$isDragging,
 			stretches: project.design.$prototype.layout.stretches,
 		};
+		for(const e of this._pendingEdges) {
+			request.edges.push(e.toJSON());
+			// The flaps are drawn by what is sent to the Core.
+			const dual = e.$getDual();
+			if(dual?.type == "Flap") (dual as Flap).$updateDrawRadius();
+		}
 		for(const [f, actions] of this._pendingFlaps) {
 			request.flaps.push(f.$updateDrawParams());
 			for(const action of actions) action();
 		}
 		if(request.dragging && request.flaps.length) this._draggedFlaps = true;
 		this._pendingFlaps.clear();
-		this._pendingEdges.length = 0;
+		this._pendingEdges.clear();
 		const start = performance.now();
 		return this._core.$run(stack, c => c.design.update(request))
 			.then(() => Analytics.coreUpdate(performance.now() - start));

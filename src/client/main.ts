@@ -7,12 +7,13 @@ import { Interaction } from "./services/interaction";
 import { ScrollController } from "./controllers/scrollController";
 import { Migration } from "./patches";
 import { parseEdges, parseFlaps } from "shared/utils/treeString";
+import { Flap } from "./project/components/layout/flap";
 
 import type { Draggable } from "./base/draggable";
 import type { IDragController } from "./controllers/dragController";
 import type { ISelectionController } from "./controllers/selectionController";
 import type HistoryManager from "./project/changes/history";
-import type { DesignMode } from "shared/json";
+import type { DesignMode, JSheet } from "shared/json";
 
 export const projects = ProjectController;
 export const drag: IDragController = DragController;
@@ -111,6 +112,30 @@ export function getVertices(): Record<number, IPoint> {
 export function getFlap(i: number) {
 	const flaps = projects.current.value?.design.layout.$flaps ?? [];
 	return [...flaps].find(f => f.id == i)?.toJSON();
+}
+
+/** The visible resize handles of all flaps, in grid coordinates. */
+export function getHandles(): { handle: IPoint, center: IPoint }[] {
+	const flaps = projects.current.value?.design.layout.$flaps ?? [];
+	return [...flaps].flatMap(f => f.$handles.$getVisible());
+}
+
+/** The direction of the focused resize handle, if any. */
+export function getFocusedHandle(): IPoint | null {
+	const c = selection.selections[0];
+	if(!c || !Flap.$isFlap(c)) return null;
+	const h = c.$handles.$focused.value;
+	return h ? { x: h.x, y: h.y } : null;
+}
+
+/** The radius of the selected flap. */
+export function getRadius(): number {
+	const c = selection.selections[0];
+	return c && Flap.$isFlap(c) ? c.radius : NaN;
+}
+
+export function getSheet(mode: DesignMode): JSheet | undefined {
+	return projects.current.value?.design[mode].$sheet.toJSON();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
