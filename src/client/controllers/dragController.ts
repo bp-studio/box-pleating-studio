@@ -17,7 +17,9 @@ import {
 import type { MTEvent } from "./share";
 import type { Draggable } from "client/base/draggable";
 import type { Ref, ShallowRef } from "vue";
-import type { Handle } from "client/project/components/layout/flapHandles";
+import type { Handle } from "client/project/components/handles";
+import type { Sheet } from "client/project/components/sheet";
+import type { JSheet } from "shared/json";
 import type {
 	FlapGeometry, ResizeLimits
 } from "client/project/components/grid/constrain";
@@ -35,9 +37,18 @@ interface Resizing {
 	last: FlapGeometry;
 }
 
+interface SheetResizing {
+	readonly sheet: Sheet;
+	readonly handle: Handle;
+
+	/** Same as {@link Resizing.down}. */
+	readonly down: IPoint;
+}
+
 export interface IDragController {
 	readonly isDragging: ShallowRef<boolean>;
 	readonly resizingFlap: Readonly<Ref<Flap | null>>;
+	readonly resizingSheet: Readonly<Ref<JSheet | null>>;
 	dragByKey(key: string): string | null;
 }
 
@@ -67,10 +78,23 @@ export namespace DragController {
 		() => draggedFlap.value ?? getFocused()?.flap ?? null
 	);
 
+	/** The resizing of the sheet in progress, if any. */
+	const sheetResizing = shallowRef<SheetResizing | null>(null);
+
+	/**
+	 * The sheet (as previewed) being resized, either by dragging or by the
+	 * arrow keys with a focused handle. The status bar shows its dimensions.
+	 */
+	export const resizingSheet = computed(() => {
+		const sheet = sheetResizing.value?.sheet ?? getFocusedSheet()?.sheet;
+		return sheet ? { type: sheet.type, ...sheet.$resizer.$size } : null;
+	});
+
 	/**
 	 * Drag by keyboard.
-	 * @returns What is moved, such as "flap" or "handle" (for resizing), or
-	 * `null` if nothing is moved. Used in analytics.
+	 * @returns What is moved, such as "flap", "handle" (for resizing a flap)
+	 * or "sheet" (for resizing the sheet), or `null` if nothing is moved. Used
+	 * in analytics.
 	 */
 	export function dragByKey(key: string): string | null {
 		let v: IPoint;
@@ -87,6 +111,15 @@ export namespace DragController {
 		if(focused) {
 			resizeByKey(focused.flap, focused.handle, v);
 			return "handle";
+		}
+
+		const focusedSheet = getFocusedSheet();
+		if(focusedSheet) {
+			const { sheet, handle } = focusedSheet;
+			if(!sheetResizing.value) {
+				sheet.$resizer.$moveHandle(handle, getKeyVector(handle, v));
+			}
+			return "sheet";
 		}
 
 		const selections = SelectionController.draggables.value;
@@ -115,7 +148,7 @@ export namespace DragController {
 
 	/**
 	 * Initialize resizing if the event hits a resize handle of a selected
-	 * {@link Flap}, and return whether it does.
+	 * {@link Flap} or the sheet, and return whether it does.
 	 */
 	export function $tryInitResize(event: MTEvent): boolean {
 		const sheet = ProjectService.sheet.value;
@@ -149,10 +182,34 @@ export namespace DragController {
 			return true;
 		}
 		focused?.flap.$handles.$setFocused(null);
-		return false;
+		return tryInitSheetResize(sheet, pt, touch);
 	}
 
-	/** The handle that has the focus, if any. */
+	function tryInitSheetResize(
+		sheet: Sheet, down: IPoint, touch: boolean
+	): boolean {
+		const { $resizer } = sheet;
+		const handle = $resizer.$hitTest(down, touch);
+
+		// Same as the flaps, touching a handle gives it the focus.
+		$resizer.$handles.$setFocused(touch ? handle : null);
+		if(!handle) return false;
+
+		sheetResizing.value = { sheet, handle, down };
+		$resizer.$handles.$setActive(handle);
+		isDragging.value = true;
+		display.$setInteractive(false, handle.cursor);
+		return true;
+	}
+
+	/** The handle of the active sheet that has the focus, if any. */
+	function getFocusedSheet(): { sheet: Sheet, handle: Handle } | null {
+		const sheet = ProjectService.sheet.value;
+		const handle = sheet?.$resizer.$handles.$focused.value;
+		return sheet && handle ? { sheet, handle } : null;
+	}
+
+	/** The handle of the selected flap that has the focus, if any. */
 	function getFocused(): { flap: Flap, handle: Handle } | null {
 		const selections = SelectionController.selections;
 		if(selections.length != 1) return null;
@@ -163,16 +220,19 @@ export namespace DragController {
 	}
 
 	/**
-	 * Move the given handle by one unit with an arrow key. The diagonal
-	 * handles move along the diagonal for all the arrow keys, towards the side
-	 * of the key.
+	 * The movement of the given handle by an arrow key. The diagonal handles
+	 * move along the diagonal for all the arrow keys, towards the side of the
+	 * key.
 	 */
+	function getKeyVector(handle: Handle, key: IPoint): IPoint {
+		if(!handle.x || !handle.y) return key;
+		const k = key.x * handle.x + key.y * handle.y;
+		return { x: k * handle.x, y: k * handle.y };
+	}
+
+	/** Move the given handle by one unit with an arrow key. */
 	function resizeByKey(flap: Flap, handle: Handle, key: IPoint): void {
-		let v = key;
-		if(handle.x && handle.y) {
-			const k = key.x * handle.x + key.y * handle.y;
-			v = { x: k * handle.x, y: k * handle.y };
-		}
+		const v = getKeyVector(handle, key);
 		const start = getGeometry(flap);
 		const g = resizeFlap(start, handle, v, getLimits(flap),
 			s => isValid(flap, s)
@@ -210,6 +270,9 @@ export namespace DragController {
 	 */
 	export function $process(event: MTEvent): boolean {
 		if(resizing) return processResize(event, resizing);
+		if(sheetResizing.value) {
+			return processSheetResize(event, sheetResizing.value);
+		}
 
 		// Check if the mouse location changed.
 		let pt = getCoordinate(event);
@@ -237,16 +300,28 @@ export namespace DragController {
 			s => isValid(flap, s)
 		);
 		if(sameGeometry(g, last)) return false;
-		startDragging(event, "resize");
+		startDragging(event, "resize", "flap");
 		r.last = g;
 		ProjectService.project.value!.$isDragging = true;
 		flap.$resize(g);
 		return true;
 	}
 
-	function startDragging(event: MTEvent, task: string): void {
+	/** The sheet itself doesn't change until the dragging ends. */
+	function processSheetResize(event: MTEvent, r: SheetResizing): boolean {
+		const pt = getLocal(event);
+		const v = { x: pt.x - r.down.x, y: pt.y - r.down.y };
+		if(!r.sheet.$resizer.$drag(r.handle, v)) return false;
+		startDragging(event, "resize", "sheet");
+		return true;
+	}
+
+	function startDragging(
+		event: MTEvent, task: string, target?: string
+	): void {
 		if(!dragged) {
-			Analytics.input(task, $isTouch(event) ? "touch" : "mouse");
+			const method = $isTouch(event) ? "touch" : "mouse";
+			Analytics.input(task, method, { target });
 			Analytics.dragStart();
 		}
 		dragged = true;
@@ -272,6 +347,13 @@ export namespace DragController {
 		return $round(getLocal(event));
 	}
 
+	/** Cancel the resizing of the sheet, if it is in progress. */
+	export function $cancelSheetResize(): void {
+		if(!sheetResizing.value) return;
+		sheetResizing.value.sheet.$resizer.$cancel();
+		$dragEnd();
+	}
+
 	/** End dragging, and return if we were indeed dragging. */
 	export function $dragEnd(): boolean {
 		const wasDragging = dragged;
@@ -281,6 +363,15 @@ export namespace DragController {
 			resizing.flap.$handles.$setActive(null);
 			resizing = null;
 			draggedFlap.value = null;
+		}
+		if(sheetResizing.value) {
+			const { $resizer } = sheetResizing.value.sheet;
+			$resizer.$handles.$setActive(null);
+			$resizer.$commit();
+			sheetResizing.value = null;
+			Analytics.dragEnd();
+			display.$setInteractive(true, "default");
+			return wasDragging;
 		}
 		Analytics.dragEnd();
 

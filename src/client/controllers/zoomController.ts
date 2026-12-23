@@ -72,14 +72,14 @@ export namespace ZoomController {
 			{ x: pane.width / 2, y: pane.height / 2 };
 
 		// Find the coordinates of the zooming center
-		const oldScale = sheet.$scale;
+		const oldScale = sheet.$getScale();
 		const point = {
 			x: sheet.$scroll.x + c.x - MARGIN,
 			y: sheet.$scroll.y + c.y - MARGIN,
 		};
 
 		sheet.$zoom = zoom; // This will cause the scale to change
-		const newScale = sheet.$scale;
+		const newScale = sheet.$getScale();
 
 		// We have to do this first, or there might not be scrollbars to scroll
 		// at all.

@@ -5,6 +5,7 @@ import { getDots } from "./grid/constrain";
 
 import type { TransformationMatrix } from "shared/types/geometry";
 import type { Grid } from "./grid/grid";
+import type { Camera } from "./grid/resize";
 import type { Sheet } from "./sheet";
 
 /** The region of the canvas in which a {@link Sheet} is shown. */
@@ -134,5 +135,14 @@ export function getViewPosition(
 			scroll.x + MARGIN,
 		y: pane.y + Math.max((pane.height + image.height) / 2, image.height) -
 			scroll.y - MARGIN,
+	};
+}
+
+/** The {@link Camera} of the sheet, regardless of the ongoing transition. */
+export function getCamera(sheet: Sheet): Camera {
+	const image = sheet.$imageDimension.value;
+	return {
+		...getViewPosition(sheet.$pane, image, sheet.$scroll),
+		scale: sheet.$getScale(),
 	};
 }

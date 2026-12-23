@@ -77,6 +77,7 @@ export namespace Interaction {
 
 		Project.$onFatalError = () => {
 			pointerHeld = false;
+			DragController.$cancelSheetResize();
 			DragController.$dragEnd(); // Stop any further dragging.
 		};
 
@@ -97,8 +98,10 @@ export namespace Interaction {
 	}
 
 	function blur(): void {
-		// Switching window or tab will cancel drag-selecting.
+		// Switching window or tab will cancel drag-selecting, as well as
+		// resizing the sheet.
 		pointerHeld = false;
+		DragController.$cancelSheetResize();
 		SelectionController.$endDrag(true);
 	}
 

@@ -95,6 +95,8 @@ namespace StudioService {
 	export const isDragging = proxy(() => bp.drag.isDragging.value, false);
 	export const resizingFlap =
 		proxy(() => bp.drag.resizingFlap.value, null);
+	export const resizingSheet =
+		proxy(() => bp.drag.resizingSheet.value, null);
 	export const shouldTakeOverContextHandling =
 		proxy(() => bp.shouldTakeOverContextHandling, () => false);
 

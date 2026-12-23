@@ -5,14 +5,18 @@ import settings from "app/services/settingService";
 import { View } from "client/base/view";
 import { FULL_ZOOM, MARGIN } from "client/shared/constant";
 import { display } from "client/screen/display";
-import { Layer, createLayers } from "client/shared/layers";
+import {
+	Layer, createLayers, updateLayerVisibility
+} from "client/shared/layers";
 import { GridType } from "shared/json";
 import { createGrid } from "./grid";
 import { ZoomController } from "client/controllers/zoomController";
 import { style } from "client/services/styleService";
 import Analytics from "app/services/analyticsService";
+import { SheetResizer } from "./sheetResizer";
+import { HANDLE_EXTENT } from "./handles";
 import {
-	getFittedTransform, getScale, getShrink, getViewPosition, paneContains
+	getCamera, getFittedTransform, getScale, getShrink, paneContains
 } from "./sheetUtil";
 
 import type {
@@ -26,6 +30,9 @@ import type { Project } from "../project";
 import type { Control } from "client/base/control";
 import type { Design } from "../design";
 import type { DesignMode, JSheet, JViewport, Memento } from "shared/json";
+
+/** The minimal margin around the sheet that responds to the pointer. */
+const MIN_HIT_MARGIN = 0.5;
 
 //=================================================================
 /**
@@ -79,7 +86,13 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 		return { x: 0, y: 0, width, height };
 	});
 
-	private readonly _scale = computed(() => this.$getScale());
+	/** The camera, including the transition after resizing the sheet. */
+	private readonly _camera = computed(
+		() => this.$resizer.$applyTransition(getCamera(this))
+	);
+
+	/** Separated from {@link _camera}, as scrolling doesn't change it. */
+	private readonly _scale = computed(() => this._camera.value.scale);
 
 	/** The project to which it belongs. */
 	public readonly $project: Project;
@@ -102,6 +115,8 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 
 	private readonly _editor: IEditor;
 
+	public readonly $resizer: SheetResizer;
+
 	constructor(
 		project: Project, parentView: Container,
 		tag: DesignMode, editor: IEditor,
@@ -111,6 +126,7 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 		this.$project = project;
 		this.$tag = tag;
 		this._editor = editor;
+		this.$resizer = new SheetResizer(this, editor);
 
 		if(state) {
 			this.$zoom = state.zoom;
@@ -124,6 +140,7 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 
 		this._layers[Layer.sheet]
 			.addChild(this._borderGraphics, this._gridGraphics);
+		this._layers[Layer.handle].addChild(this.$resizer.$handles.$container);
 
 		this._type.value = json?.type ?? GridType.rectangular;
 		this._grid.value =
@@ -133,7 +150,9 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 		this.$imageDimension = computed(() => this._imageDimension);
 
 		this.$reactDraw(
-			this._drawSheet, this._positioning, this._layerVisibility
+			this._drawSheet, this._positioning,
+			() => updateLayerVisibility(this._layers),
+			() => this.$resizer.$drawHandles(this._design.value?.sheet === this)
 		);
 
 		this._onDestruct(() => {
@@ -248,6 +267,7 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 		return paneContains(this.$pane, p);
 	}
 
+	/** Same as {@link $scale}, but regardless of the ongoing transition. */
 	public $getScale(): number {
 		return getScale(this.$pane, this.$zoom, this._grid.value);
 	}
@@ -329,16 +349,16 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 	////////////////////////////////////////////////////////////////////////////
 
 	private get _imageDimension(): IDimension {
-		const s = this.$scale;
+		const s = this.$getScale();
 		const { x, y } = this._grid.value.$offset;
 		// Extra margin is needed, or the vertices on the boundary will be
-		// difficult to click
-		const hitMargin = 0.5;
+		// difficult to click, and the handles won't respond to hovering
+		const hitMargin = Math.max(MIN_HIT_MARGIN, HANDLE_EXTENT / s);
 		const [width, height] =
 			[this._grid.value.$renderWidth, this._grid.value.$renderHeight];
 		this.$view.hitArea = new Rectangle(
 			x - hitMargin, y - hitMargin,
-			width + x + 2 * hitMargin, height + y + 2 * hitMargin
+			width + 2 * hitMargin, height + 2 * hitMargin
 		);
 		return {
 			width: (width + x * 2) * s + MARGIN * 2,
@@ -368,24 +388,14 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 		return [this.$tag, this.toJSON()];
 	}
 
-	/** Toggle layer visibility by user settings. */
-	private _layerVisibility(): void {
-		this._layers[Layer.axisParallels].visible =
-			settings.display.axialParallel;
-		this._layers[Layer.dot].visible = settings.display.dot;
-		this._layers[Layer.hinge].visible = settings.display.hinge;
-		this._layers[Layer.label].visible = settings.display.label;
-		this._layers[Layer.ridge].visible = settings.display.ridge;
-	}
-
 	/**
 	 * Adjust the position of the container by the pane and the scrolling
 	 * position, and clip it to the pane when the panes are split.
 	 */
 	private _positioning(): void {
 		const pane = this.$pane;
-		const image = this.$imageDimension.value;
-		this.$view.position = getViewPosition(pane, image, this.$scroll);
+		const { x, y } = this._camera.value;
+		this.$view.position.set(x, y);
 
 		// Masking is costly, so we do it only when necessary.
 		const split = this._design.value?.split;
@@ -403,23 +413,29 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 		const sh = this.$shrink;
 		this.$view.scale.set(s, -s);
 
+		// The size and the origin could be different during resizing
+		const grid = this._grid.value;
+		const { $size: size, $origin: origin } = this.$resizer;
+		this._layers[Layer.sheet].position.set(origin.x, origin.y);
+		this._mask.position.set(origin.x, origin.y);
+
 		// Draw border
 		this._borderGraphics.clear();
-		this._grid.value.$drawBorder(this._borderGraphics);
+		grid.$drawBorder(this._borderGraphics, size);
 		this._borderGraphics.stroke({
 			width: style.border.width * sh, color: style.border.color,
 		});
 
 		// Draw layer mask
 		this._mask.clear();
-		this._grid.value.$drawBorder(this._mask);
+		grid.$drawBorder(this._mask, size);
 		this._mask.fill(0);
 
 		// Draw grid lines
 		this._gridGraphics.visible = settings.display.grid;
 		if(this._gridGraphics.visible) {
 			this._gridGraphics.clear();
-			this._grid.value.$drawGrid(this._gridGraphics);
+			grid.$drawGrid(this._gridGraphics, size);
 			this._gridGraphics.stroke({
 				width: style.grid.width * sh, color: style.grid.color,
 			});

@@ -77,4 +77,58 @@ test.describe("Galaxy S5", () => {
 		await expect(status).not.toContainText("Radius");
 	});
 
+	test("Resizes the sheet with the D-pad", async ({ page }) => {
+		await page.goto(NewTree);
+		const studio = new StudioPage(page);
+		const status = page.getByRole("contentinfo");
+		await expect(status).toContainText("Vertices: 5");
+		await page.keyboard.press("2"); // Switch to layout view
+		await expect(status).toContainText("Flaps: 3");
+		const dpad = page.locator("#divDPad");
+		const buttons = page.locator("#divDPad > div");
+		const [up, left, right, down] = [0, 1, 2, 3].map(i => buttons.nth(i));
+		await expect(dpad).not.toHaveClass(/show/);
+
+		// Tapping a handle gives it the focus and shows the D-pad.
+		await studio.tapSheetHandle({ x: 1, y: 1 });
+		expect(await studio.getFocusedHandle()).toEqual({ x: 1, y: 1 });
+		await expect(status).toContainText("Width: 16, Height: 16");
+		await expect(dpad).toHaveClass(/show/);
+
+		// For the corners, all directions move along the diagonal. The next
+		// key works before the camera stops.
+		await right.tap();
+		await expect(status).toContainText("Width: 17, Height: 17");
+		await up.tap();
+		await expect(status).toContainText("Width: 18, Height: 18");
+		await left.tap();
+		await expect(status).toContainText("Width: 17, Height: 17");
+		await down.tap();
+		await expect(status).toContainText("Width: 16, Height: 16");
+
+		// Holding a key repeats it.
+		await right.dispatchEvent("touchstart");
+		await expect.poll(async () => (await studio.getSheet("layout"))!.width)
+			.toBeGreaterThan(18);
+		await right.dispatchEvent("touchend");
+
+		// The focus moves to another handle, which moves the origin.
+		await studio.tapSheetHandle({ x: -1, y: 0 });
+		expect(await studio.getFocusedHandle()).toEqual({ x: -1, y: 0 });
+		const { width } = (await studio.getSheet("layout"))!;
+		await left.tap();
+		await expect(status).toContainText(`Width: ${width + 1}, `);
+		await studio.update();
+		expect(await studio.getFlap(2)).toMatchObject({ x: 9, y: 6 });
+
+		// Tapping elsewhere removes the focus.
+		await studio.tapSheetHandle({ x: 0, y: 1 });
+		await expect.poll(async () => (await studio.getSheetHandles()).length)
+			.toBe(8);
+		await studio.tap(4, 2);
+		await expect.poll(() => studio.getFocusedHandle()).toBeNull();
+		await expect(status).not.toContainText("Width");
+		await expect(dpad).not.toHaveClass(/show/);
+	});
+
 });

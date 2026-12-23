@@ -1,5 +1,6 @@
 import { Container } from "pixi.js";
 
+import settings from "app/services/settingService";
 import { Enum } from "client/shared/enum";
 
 /** All layers and their ordering. */
@@ -77,4 +78,14 @@ export function createLayers(view: Container, mask: Container): Container[] {
 		}
 	}
 	return layers;
+}
+
+/** Toggle layer visibility by user settings. */
+export function updateLayerVisibility(layers: readonly Container[]): void {
+	const display = settings.display;
+	layers[Layer.axisParallels].visible = display.axialParallel;
+	layers[Layer.dot].visible = display.dot;
+	layers[Layer.hinge].visible = display.hinge;
+	layers[Layer.label].visible = display.label;
+	layers[Layer.ridge].visible = display.ridge;
 }

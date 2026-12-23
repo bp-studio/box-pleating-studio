@@ -74,6 +74,14 @@ export interface FlapGeometry {
 	readonly radius: number;
 }
 
+/** A rectangle in the sheet coordinates. */
+export interface Bounds {
+	readonly left: number;
+	readonly right: number;
+	readonly bottom: number;
+	readonly top: number;
+}
+
 /** The direction of a resize handle; each component is -1, 0 or 1. */
 export interface HandleDirection {
 	readonly x: number;

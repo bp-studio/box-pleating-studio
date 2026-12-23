@@ -2,18 +2,19 @@ import { shallowRef } from "vue";
 
 import { GridType } from "shared/json/enum";
 import { Direction } from "shared/types/direction";
-import { drawPath } from "client/utils/contourUtil";
 import { Grid } from "./grid";
 import { chebyshev } from "client/utils/chebyshev";
 import { MAX_SHEET_SIZE, MIN_DIAG_SIZE } from "shared/types/constants";
 import {
 	diagonalConstrain, diagonalFitShift, diagonalLeastOutsideShift
 } from "./constrain";
+import { resizeDiagonal } from "./resize";
 
 import type { GraphicsLike } from "client/utils/contourUtil";
 import type { Path, TransformationMatrix } from "shared/types/geometry";
 import type { JSheet } from "shared/json/components";
 import type { Sheet } from "../sheet";
+import type { Bounds, HandleDirection } from "./constrain";
 
 const DEFAULT_SIZE = 16;
 
@@ -153,13 +154,10 @@ export class DiagonalGrid extends Grid {
 		return Direction.B;
 	}
 
-	public $drawBorder(border: GraphicsLike): void {
-		drawPath(border, this.$getBorderPath());
-	}
-
-	public $getBorderPath(): Path {
-		let full = this.$renderHeight, half = full / 2;
-		const shift = this._size.value % 2 / 2;
+	public $getBorderPath(size?: IDimension): Path {
+		const s = size ? size.width : this._size.value;
+		let full = s + s % 2, half = full / 2;
+		const shift = s % 2 / 2;
 		full -= shift;
 		half -= shift;
 		return [
@@ -170,9 +168,9 @@ export class DiagonalGrid extends Grid {
 		];
 	}
 
-	public $drawGrid(grid: GraphicsLike): void {
-		const size = this._size.value;
-		const shift = this._size.value % 2;
+	public $drawGrid(grid: GraphicsLike, dim?: IDimension): void {
+		const size = dim ? dim.width : this._size.value;
+		const shift = size % 2;
 		for(let i = 1 - shift; i < size + shift; i++) {
 			const offset = Math.abs(i - size / 2) - shift / 2;
 			grid.moveTo(offset, i);
@@ -180,6 +178,12 @@ export class DiagonalGrid extends Grid {
 			grid.moveTo(i, offset);
 			grid.lineTo(i, size - offset);
 		}
+	}
+
+	public $getResized(dir: HandleDirection, v: IPoint): Bounds {
+		const size = this._size.value;
+		const k = resizeDiagonal(size, dir, v, this._anchors());
+		return { left: -k, right: size + k, bottom: -k, top: size + k };
 	}
 
 	public $getTransformMatrix(
@@ -196,6 +200,8 @@ export class DiagonalGrid extends Grid {
 			return [s, 0, 0, -s, -s * offset, s * offset];
 		}
 	}
+
+	public readonly $cornerResizable = false;
 
 	public get $offset(): IPoint {
 		const shift = this._size.value % 2 / 2;

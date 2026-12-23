@@ -151,11 +151,7 @@ export class StudioPage {
 
 	/** Tap at the given grid coordinates. */
 	public async tap(x: number, y: number): Promise<void> {
-		const bpHandle = await this.getHandle();
-		const pt = await this.page.evaluate(
-			([bp, px, py]) => bp.resolveCoordinate({ x: px, y: py }),
-			[bpHandle, x, y] as const
-		);
+		const pt = await this.getPosition(x, y);
 		await this.page.touchscreen.tap(pt.x, pt.y);
 	}
 
@@ -173,12 +169,48 @@ export class StudioPage {
 
 	/** Drag the resize handle of the given direction by the given vector. */
 	public async dragResizeHandle(dir: IPoint, v: IPoint): Promise<void> {
-		const { x, y } = await this.getResizeHandleCenter(dir);
-		await this.mouse.move(x, y);
-		await this.page.mouse.down();
-		await this.mouse.move(x + v.x, y + v.y, { steps: 5 });
+		await this.holdHandle(await this.getResizeHandleCenter(dir), v);
 		await this.page.mouse.up();
 		await this.update();
+	}
+
+	/** The visible resize handles of the active sheet, in grid coordinates. */
+	public async getSheetHandles(): Promise<ResizeHandle[]> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(bp => bp.getSheetHandles(), bpHandle);
+	}
+
+	/** Tap on the handle of the sheet in the given direction. */
+	public async tapSheetHandle(dir: IPoint): Promise<void> {
+		// They are not available until the camera stops
+		await expect.poll(async () => (await this.getSheetHandles()).length)
+			.toBeGreaterThan(0);
+		const { x, y } = findHandle(await this.getSheetHandles(), dir);
+		await this.tap(x, y);
+	}
+
+	/** The scale of the active sheet, in pixels per grid unit. */
+	public async getScale(): Promise<number> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(bp => bp.getScale(), bpHandle);
+	}
+
+	/** The position of the given grid coordinates on the page. */
+	public async getPosition(x: number, y: number): Promise<IPoint> {
+		const bpHandle = await this.getHandle();
+		return await this.page.evaluate(
+			([bp, px, py]) => bp.resolveCoordinate({ x: px, y: py }),
+			[bpHandle, x, y] as const
+		);
+	}
+
+	/**
+	 * Drag the handle of the sheet in the given direction by the given vector,
+	 * without releasing it.
+	 */
+	public async holdSheetHandle(dir: IPoint, v: IPoint): Promise<void> {
+		const handles = await this.getSheetHandles();
+		await this.holdHandle(findHandle(handles, dir), v);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -186,11 +218,13 @@ export class StudioPage {
 	////////////////////////////////////////////////////////////////////////////
 
 	private async getResizeHandleCenter(dir: IPoint): Promise<IPoint> {
-		const handles = await this.getResizeHandles();
-		const target =
-			handles.find(h => h.handle.x == dir.x && h.handle.y == dir.y);
-		expect(target).toBeDefined();
-		return target!.center;
+		return findHandle(await this.getResizeHandles(), dir);
+	}
+
+	private async holdHandle({ x, y }: IPoint, v: IPoint): Promise<void> {
+		await this.mouse.move(x, y);
+		await this.page.mouse.down();
+		await this.mouse.move(x + v.x, y + v.y, { steps: 5 });
 	}
 
 	private _handle: JSHandle<BPStudio> | undefined;
@@ -198,4 +232,12 @@ export class StudioPage {
 	private async getHandle(): Promise<JSHandle<BPStudio>> {
 		return this._handle ??= await this.page.evaluateHandle<typeof Studio>("bp");
 	}
+}
+
+/** The center of the handle in the given direction. */
+function findHandle(handles: ResizeHandle[], dir: IPoint): IPoint {
+	const target =
+		handles.find(h => h.handle.x == dir.x && h.handle.y == dir.y);
+	expect(target).toBeDefined();
+	return target!.center;
 }

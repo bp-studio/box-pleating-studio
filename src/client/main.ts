@@ -14,6 +14,7 @@ import type { IDragController } from "./controllers/dragController";
 import type { ISelectionController } from "./controllers/selectionController";
 import type HistoryManager from "./project/changes/history";
 import type { DesignMode, JSheet } from "shared/json";
+import type { VisibleHandle } from "./project/components/handles";
 
 export const projects = ProjectController;
 export const drag: IDragController = DragController;
@@ -115,16 +116,27 @@ export function getFlap(i: number) {
 }
 
 /** The visible resize handles of all flaps, in grid coordinates. */
-export function getHandles(): { handle: IPoint, center: IPoint }[] {
+export function getHandles(): VisibleHandle[] {
 	const flaps = projects.current.value?.design.layout.$flaps ?? [];
 	return [...flaps].flatMap(f => f.$handles.$getVisible());
 }
 
-/** The direction of the focused resize handle, if any. */
+/** The draggable resize handles of the active sheet, in grid coordinates. */
+export function getSheetHandles(): VisibleHandle[] {
+	return ProjectService.sheet.value?.$resizer.$getDraggable() ?? [];
+}
+
+/** The scale of the active sheet, including the ongoing transition. */
+export function getScale(): number {
+	return ProjectService.sheet.value?.$scale ?? NaN;
+}
+
+/** The direction of the focused handle of the flap or the sheet, if any. */
 export function getFocusedHandle(): IPoint | null {
 	const c = selection.selections[0];
-	if(!c || !Flap.$isFlap(c)) return null;
-	const h = c.$handles.$focused.value;
+	if(c && !Flap.$isFlap(c)) return null;
+	const target = c ?? ProjectService.sheet.value?.$resizer;
+	const h = target?.$handles.$focused.value;
 	return h ? { x: h.x, y: h.y } : null;
 }
 
