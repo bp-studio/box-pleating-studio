@@ -2,10 +2,12 @@ import { isTouch } from "app/shared/constants";
 import { useThrottle } from "app/utils/timerUtility";
 import {
 	ActivityClock, GA_PARAM_LENGTH, createStore, deviceSpec, diffHotkeys,
-	getLevel, percentile, splitData
+	getLevel, inputKey, inputParams, percentile, splitData
 } from "app/utils/analyticsUtility";
 
-import type { AnalyticsStore, Milestone } from "app/utils/analyticsUtility";
+import type {
+	AnalyticsStore, InputOptions, Milestone
+} from "app/utils/analyticsUtility";
 import type { Project } from "client/project/project";
 import type { Design } from "client/project/design";
 import type { Layout } from "client/project/components/layout/layout";
@@ -214,18 +216,17 @@ namespace AnalyticsService {
 	/**
 	 * Record an input of the given task by the given method, which also counts
 	 * as an activity.
-	 * @param burst Whether repeated calls within a short time (such as wheel
-	 * events of one gesture) are counted as one.
 	 */
-	export function input(task: string, method: string, burst?: boolean): void {
+	export function input(task: string, by: string, o?: InputOptions): void {
 		activity();
-		const key = task + "." + method;
-		if(burst) {
+		const action = task + "." + by;
+		if(o?.burst) {
 			const now = performance.now();
-			const last = lastBursts.get(key);
-			lastBursts.set(key, now);
+			const last = lastBursts.get(action);
+			lastBursts.set(action, now);
 			if(last !== undefined && now - last < BURST_MS) return;
 		}
+		const key = inputKey(action, o?.target);
 		period.inputs.set(key, (period.inputs.get(key) ?? 0) + 1);
 	}
 
@@ -381,7 +382,7 @@ namespace AnalyticsService {
 			unsolved_sec: sec(p.unsolvedMs),
 		});
 		for(const [key, count] of p.inputs) {
-			gtag("event", "input_usage", { ...beacon, data1: key, count });
+			gtag("event", "input_usage", { ...beacon, ...inputParams(key), count });
 		}
 		period = createPeriod();
 	}

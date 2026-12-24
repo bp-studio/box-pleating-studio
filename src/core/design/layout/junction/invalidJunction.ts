@@ -11,7 +11,6 @@ const intersection = new RRIntersection();
  * {@link InvalidJunction} represents an invalid overlapping of flaps.
  */
 //=================================================================
-
 export class InvalidJunction {
 
 	/** The first flap. */

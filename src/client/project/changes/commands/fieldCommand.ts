@@ -17,7 +17,6 @@ export interface JFieldCommand extends JCommand {
  * {@link FieldCommand} is when the user edits the value of a field.
  */
 //=================================================================
-
 export class FieldCommand extends Command implements JFieldCommand {
 
 	/**

@@ -19,15 +19,6 @@ async function drag(
 	await expect(error).toBeHidden();
 }
 
-async function getFlap(page: Page, id: number): Promise<JFlap> {
-	return await page.evaluate(i => {
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const bp = (window as any).bp;
-		const flaps = bp.projects.current.value.design.layout.$flaps;
-		return [...flaps].find(f => f.id == i).toJSON();
-	}, id);
-}
-
 test("Ends the dragging of a new vertex that syncs its flap", async ({ page }) => {
 	await page.goto(NewTree);
 	const studio = new StudioPage(page);
@@ -36,7 +27,7 @@ test("Ends the dragging of a new vertex that syncs its flap", async ({ page }) =
 	// Dragging vertex 3 also moves flap 3 in dragging mode, which changes the
 	// structure of stretch 2,3 and caches its original repository in the Core.
 	await drag(studio, { x: 12, y: 10 }, { x: 12, y: 9 });
-	expect(await getFlap(page, 3)).toMatchObject({ x: 12, y: 9 });
+	expect(await studio.getFlap(3)).toMatchObject({ x: 12, y: 9 });
 
 	// Vertex 1 is on the path between flaps 2 and 3.
 	await studio.mouse.click(8, 10);
@@ -50,5 +41,5 @@ test("Ends the dragging of a new vertex that syncs its flap", async ({ page }) =
 	await page.keyboard.press("2"); // Switch to layout view
 	await expect(page.getByRole("contentinfo")).toContainText("Flaps: 3");
 	await drag(studio, { x: 12, y: 9 }, { x: 12, y: 10 });
-	expect(await getFlap(page, 3)).toMatchObject({ x: 12, y: 10 });
+	expect(await studio.getFlap(3)).toMatchObject({ x: 12, y: 10 });
 });

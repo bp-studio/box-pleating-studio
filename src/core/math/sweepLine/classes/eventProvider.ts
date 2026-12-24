@@ -7,7 +7,6 @@ import type { ISegment } from "./segment/segment";
  * {@link EventProvider} generates and compares {@link SweepEvent}.
  */
 //=================================================================
-
 export abstract class EventProvider {
 	/** The next available id for the events. */
 	protected _nextId: number = 0;

@@ -14,7 +14,6 @@ import type { ISegment } from "../../classes/segment/segment";
  * Since the subjects are general lines, epsilon-comparison is also needed here.
  */
 //=================================================================
-
 export class GeneralEventProvider extends EventProvider {
 
 	public readonly $eventComparator: Comparator<SweepEvent>;

@@ -99,7 +99,7 @@
 						class="text-danger w-100"
 						style="overflow: scroll; max-height: 60vh;"
 					>
-						<pre>An error occurred: {{ state.error }}</pre>
+						<pre class="error-message">An error occurred: {{ state.error }}</pre>
 					</div>
 				</div>
 				<div v-else class="modal-body">{{ $t("plugin.optimizer.unsupported") }}</div>

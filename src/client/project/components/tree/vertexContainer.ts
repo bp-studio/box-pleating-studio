@@ -10,7 +10,7 @@ import { MAX_VERTICES } from "shared/types/constants";
 import { collectSubtrees, placeSubtree } from "./clipboard";
 
 import type { TransformationMatrix } from "shared/types/geometry";
-import type { IEditor, TransformTarget } from "../sheet";
+import type { IEditor, TransformTarget } from "../sheetUtil";
 import type { UpdateModel } from "core/service/updateModel";
 import type { JEdit, JFlap, JTree, JVertex, NodeId } from "shared/json";
 import type { Subtree } from "./clipboard";
@@ -27,7 +27,6 @@ const Y_DISPLACEMENT = 0.0625;
  * It is separated from {@link Tree} to make things organized.
  */
 //=================================================================
-
 export class VertexContainer implements Iterable<Vertex>, IEditor {
 
 	private readonly _count = shallowRef(0);

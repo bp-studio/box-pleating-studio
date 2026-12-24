@@ -28,7 +28,6 @@ import type { ISegment } from "./classes/segment/segment";
  * that makes the sweep line algorithm really fast.
  */
 //=================================================================
-
 export abstract class SweepLine {
 
 	/**

@@ -7,7 +7,6 @@ import type { StartEvent } from "../../classes/event";
  * {@link AAIntersector} manages the intersection of AA line segments.
  */
 //=================================================================
-
 export class AAIntersector extends Intersector {
 
 	/** Should we check for self-intersection of a polygon. */

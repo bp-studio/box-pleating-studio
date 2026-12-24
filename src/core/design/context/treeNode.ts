@@ -27,7 +27,6 @@ const maxHeightComparator: Comparator<TreeNode> =
  * and use the readonly {@link ITreeNode} interface instead.
  */
 //=================================================================
-
 export class TreeNode implements ITreeNode {
 
 	public readonly id: NodeId;

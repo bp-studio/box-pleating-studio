@@ -28,7 +28,6 @@ export enum OperationResult {
  * {@link Step} represents a single entry in the {@link HistoryManager}.
  */
 //=================================================================
-
 export class Step implements ISerializable<JStep> {
 
 	/** The current {@link Step} no longer accepts combinations. */

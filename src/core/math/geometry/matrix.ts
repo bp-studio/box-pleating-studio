@@ -9,7 +9,6 @@ import type { Point } from "./point";
  * It handles transformations of high precision.
  */
 //=================================================================
-
 export class Matrix {
 
 	private a: Fraction; private b: Fraction;

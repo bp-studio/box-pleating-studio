@@ -102,7 +102,7 @@
 		watch(
 			props.observe,
 			() => {
-				if(!on || !Studio.project) return;
+				if(!on.value || !Studio.project) return;
 				update();
 			},
 			{ deep: true }

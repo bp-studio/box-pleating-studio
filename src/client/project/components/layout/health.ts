@@ -2,7 +2,6 @@ import { shallowRef } from "vue";
 import { Container, Graphics, Matrix, Text } from "pixi.js";
 
 import { View } from "client/base/view";
-import ProjectService from "client/services/projectService";
 import { Layer } from "client/shared/layers";
 import { style } from "client/services/styleService";
 import { fillContours } from "client/utils/contourUtil";
@@ -76,7 +75,7 @@ export class Health extends View {
 		this._rivers =
 			this.$addRootObject(new Graphics(), layers[Layer.uncovered]);
 		this._issues = this.$addRootObject(
-			new ScaledSmoothGraphics(), layers[Layer.issue]
+			new ScaledSmoothGraphics(layout.$sheet), layers[Layer.issue]
 		);
 		this._marks =
 			this.$addRootObject(new Container(), layers[Layer.issue]);
@@ -150,7 +149,7 @@ export class Health extends View {
 		// we scale the texture down to keep the stripes in constant width.
 		// The texture space has to be global so that the stripes of different
 		// rivers line up.
-		const s = ProjectService.scale.value;
+		const s = this._layout.$sheet.$scale;
 		const fill: FillInput = {
 			texture: getStripeTexture(),
 			color: style.hinge.color,
@@ -170,7 +169,7 @@ export class Health extends View {
 		if(!geometry) return;
 
 		const { alpha, minRadius } = style.danglingRidge;
-		const scale = ProjectService.scale.value;
+		const scale = this._layout.$sheet.$scale;
 		const radius = Math.max(style.danglingRidge.radius, minRadius / scale);
 		for(const p of geometry.danglingRidgeEnds) {
 			graphics.circle(p.x, p.y, radius);
@@ -186,7 +185,7 @@ export class Health extends View {
 		}
 		const quadrants = this.report?.unsolvedQuadrants;
 		if(!quadrants) return;
-		const s = ProjectService.scale.value;
+		const s = this._layout.$sheet.$scale;
 		for(const quadrant of quadrants) {
 			container.addChild(createMark(quadrant, s));
 		}

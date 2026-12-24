@@ -3,12 +3,11 @@ import { shallowRef } from "vue";
 
 import { Layer } from "client/shared/layers";
 import { Field } from "client/shared/decorators";
-import ProjectService from "client/services/projectService";
 import { Label } from "client/utils/label";
 import { Independent } from "client/base/independent";
 import { style } from "client/services/styleService";
 import { ScaledSmoothGraphics } from "client/utils/scaledSmoothGraphics";
-import { getRelativePoint } from "../sheet";
+import { getRelativePoint } from "../sheetUtil";
 import { MAX_TREE_HEIGHT } from "shared/types/constants";
 import { constrainVertex } from "../grid/constrain";
 
@@ -82,7 +81,7 @@ export class Vertex extends Independent
 		this._name = new Field(this, "name", json.name);
 
 		this._dot = this.$addRootObject(
-			new ScaledSmoothGraphics(), sheet.$layers[Layer.vertex]
+			new ScaledSmoothGraphics(sheet), sheet.$layers[Layer.vertex]
 		);
 		this.$setupHit(this._dot, new Circle(0, 0, style.vertex.size * 2));
 
@@ -164,6 +163,11 @@ export class Vertex extends Independent
 		return c instanceof Vertex;
 	}
 
+	/** The flap, if self is a leaf. */
+	public override $getDual(): Control | undefined {
+		return this._tree.$project.design.layout.$flaps.get(this.id);
+	}
+
 	public $testGrid(grid: Grid): boolean {
 		return grid.$contains(this._location);
 	}
@@ -204,12 +208,13 @@ export class Vertex extends Independent
 	////////////////////////////////////////////////////////////////////////////
 
 	public $drawDot(graphics: SmoothGraphicsLike): void {
-		const s = ProjectService.scale.value;
-		const width = this.$selected || this.$hovered ?
+		const s = this.$sheet.$scale;
+		const width = this.$appearsSelected || this.$hovered ?
 			style.vertex.hover : style.vertex.width;
-		const size = style.vertex.size * ProjectService.getSmoothShrinkFactor();
-		const color = this.$selected ?
-			style.vertex.selected : style.vertex.color;
+		const size = style.vertex.size * this.$sheet.$smoothShrink;
+		let color = style.vertex.color;
+		if(this.$hovered) color = style.vertex.hovered;
+		if(this.$appearsSelected) color = style.vertex.selected;
 		graphics.clear()
 			.circle(this._location.x, this._location.y, size / s)
 			.fill(style.vertex.fill)
@@ -218,14 +223,15 @@ export class Vertex extends Independent
 
 	private _draw(): void {
 		this.$drawDot(this._dot);
-		const s = ProjectService.scale.value;
+		const s = this.$sheet.$scale;
 		this._dot.hitArea = new Circle(
 			this._location.x * s, this._location.y * s, style.vertex.size * 2
 		);
 	}
 
 	private _drawLabel(): void {
-		this.$label.$color = this.$selected ? style.vertex.selected : undefined;
+		this.$label.$color =
+			this.$appearsSelected ? style.vertex.selected : undefined;
 		this.$label.$draw(this.name, this._location.x, this._location.y);
 	}
 }

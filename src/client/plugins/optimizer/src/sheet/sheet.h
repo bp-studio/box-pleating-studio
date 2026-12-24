@@ -2,7 +2,6 @@
 #pragma once
 
 #include "class/flap.h"
-#include "constraint/constraint.h"
 #include "global/global.h"
 #include <vector>
 
@@ -16,8 +15,11 @@ class Sheet {
 	/** The origin of the grid coordinates, in the normalized coordinates of the continuous problem. */
 	const double offset;
 
-	/** Add the bound constraints of the continuous problem. */
-	virtual void add_bounds(ConstraintList &cons, const vector<Flap> &flaps) const = 0;
+	/**
+	 * The bound constraints of the continuous problem (including the box [0, 1]) as a penalty, at a fixed scale `m`:
+	 * the sum of the squared violations, with the gradient (w.r.t. the flap coordinates only) added to `grad`.
+	 */
+	virtual double bound_penalty(const double *x, const double m, const vector<Flap> &flaps, double *grad) const = 0;
 
 	/////////////////////////////////////////////////////////////////////////////////////////////////////
 	// Integer grid interface (used by the CSP fitter)

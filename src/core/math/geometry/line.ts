@@ -17,7 +17,6 @@ function int(x: number, f: number): number {
  * {@link Line} consists of two {@link Point}s.
  */
 //=================================================================
-
 export class Line {
 
 	public static $fromIPoint(p1: IPoint, p2: IPoint): Line {

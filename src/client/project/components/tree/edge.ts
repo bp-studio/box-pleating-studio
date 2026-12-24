@@ -3,7 +3,6 @@ import { Polygon, SmoothGraphics } from "pixi.js";
 
 import { Control } from "client/base/control";
 import { Layer } from "client/shared/layers";
-import ProjectService from "client/services/projectService";
 import { Label } from "client/utils/label";
 import { Direction } from "shared/types/direction";
 import { style } from "client/services/styleService";
@@ -83,7 +82,7 @@ export class Edge extends Control implements LabelView, ISerializable<JEdge> {
 		this._length.value = v;
 		this.$project.history.$fieldChange(this, "length", oldValue, v, false);
 		const manager = this.$project.design.$batchUpdateManager;
-		FieldCommand.$setterPromise = manager.$addEdge(this.toJSON());
+		FieldCommand.$setterPromise = manager.$addEdge(this);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -131,6 +130,15 @@ export class Edge extends Control implements LabelView, ISerializable<JEdge> {
 		this._tree.$goToDual(this);
 	}
 
+	/** The flap of the leaf, or the river. */
+	public override $getDual(): Control | undefined {
+		if(this.$destructed) return undefined;
+		const layout = this._tree.$project.design.layout;
+		const leaf = this.$getLeaf();
+		if(leaf) return layout.$flaps.get(leaf.id);
+		return layout.$rivers.get(this.$v1.id, this.$v2.id);
+	}
+
 	////////////////////////////////////////////////////////////////////////////
 	// Public methods
 	////////////////////////////////////////////////////////////////////////////
@@ -146,15 +154,18 @@ export class Edge extends Control implements LabelView, ISerializable<JEdge> {
 
 	public $drawLine(graphics: SmoothGraphicsLike): void {
 		const { x1, x2, y1, y2 } = this._coordinates.value;
-		const sh = ProjectService.shrink.value;
-		const width = this.$hovered || this.$selected ?
+		const sh = this.$sheet.$shrink;
+		const width = this.$hovered || this.$appearsSelected ?
 			style.edge.hover : style.edge.width;
+		let color = style.edge.color;
+		if(this.$hovered) color = style.edge.hovered;
+		if(this.$appearsSelected) color = style.edge.selected;
 		graphics.clear()
 			.moveTo(x1, y1)
 			.lineTo(x2, y2)
 			.stroke({
 				width: width * sh,
-				color: this.$selected ? style.edge.selected : style.edge.color,
+				color,
 			});
 	}
 
@@ -165,7 +176,8 @@ export class Edge extends Control implements LabelView, ISerializable<JEdge> {
 	private _drawLabel(): void {
 		const { x1, x2, y1, y2 } = this._coordinates.value;
 		const dir = getDirectionOfSlope((y2 - y1) / (x2 - x1));
-		this.$label.$color = this.$selected ? style.edge.selected : undefined;
+		this.$label.$color =
+			this.$appearsSelected ? style.edge.selected : undefined;
 		this.$label.$draw(
 			this.length.toString(), (x1 + x2) / 2, (y1 + y2) / 2, dir
 		);
@@ -181,7 +193,7 @@ export class Edge extends Control implements LabelView, ISerializable<JEdge> {
 		if(length == 0) {
 			this._line.hitArea = null;
 		} else {
-			const s = ProjectService.scale.value;
+			const s = this.$sheet.$scale;
 			x *= HIT_WIDTH / length / s;
 			y *= HIT_WIDTH / length / s;
 			this._line.hitArea = new Polygon([

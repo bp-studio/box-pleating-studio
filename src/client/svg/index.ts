@@ -1,9 +1,7 @@
-import ProjectService from "client/services/projectService";
 import { style } from "client/services/styleService";
 import { MARGIN } from "client/shared/constant";
 import { SvgGraphics } from "./svgGraphics";
 import { drawContours, drawLines, fillContours } from "client/utils/contourUtil";
-import { SelectionController } from "client/controllers/selectionController";
 import { toHex } from "shared/utils/color";
 import settings from "app/services/settingService";
 
@@ -12,10 +10,14 @@ import type { Project } from "client/project/project";
 import type { Design } from "client/project/design";
 import type { Sheet } from "client/project/components/sheet";
 import type { Path } from "shared/types/geometry";
+import type { DesignMode } from "shared/json";
 import type { Flap } from "client/project/components/layout/flap";
 import type { River } from "client/project/components/layout/river";
 
 let includeHiddenElement: boolean;
+
+/** The sheet being drawn, see {@link getSheet}. */
+let current: Sheet;
 
 //=================================================================
 /**
@@ -28,41 +30,67 @@ let includeHiddenElement: boolean;
 export function svg(proj: Project, includeHidden: boolean): Blob {
 	includeHiddenElement = includeHidden;
 	const design = proj.design;
-	const sheet = design.sheet;
-	const { width, height } = sheet.$imageDimension.value;
-	const clipPath = toSVGPath(sheet.grid.$getBorderPath());
+
+	// In the split view, the sheets are placed side by side as on the screen,
+	// each in its own scale, and vertically centered.
+	const sheets = design.$visibleSheets;
+	const images = sheets.map(sheet => sheet.$imageDimension.value);
+	const width = images.reduce((sum, image) => sum + image.width, 0);
+	const height = Math.max(...images.map(image => image.height));
+
+	let css = "", body = "", x = 0;
+	for(const [i, sheet] of sheets.entries()) {
+		current = sheet;
+		const image = images[i];
+		const y = (height - image.height) / 2;
+		css += getStyle();
+		body += `<g class="${sheet.$tag}" transform="translate(${x} ${y})">` +
+			getSheet(design, image.height) + `</g>`;
+		x += image.width;
+	}
+
 	const content = `<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
-		`width="${width}" height="${height}" viewBox="0,0,${width},${height}">` + getStyle() + getClip(clipPath) +
-		`<g transform="${getTransform(sheet, height)}">` +
-		getBorderLayer(sheet, clipPath) +
-		getShadeLayer(design) +
-		getEdgeLayer(design) +
-		getHingeLayer(design) +
-		getRidgeLayer(design) +
-		getAxisParallelLayer(design) +
-		getJunctionLayer(design) +
-		getDotLayer(design) +
-		getVertexLayer(design) +
-		getLabelLayer(design) +
-		`</g></svg>`;
+		`width="${width}" height="${height}" viewBox="0,0,${width},${height}">` +
+		`<style>.hidden{opacity:0;}${css}</style>` + body + `</svg>`;
 	return new Blob([content], { type: "image/svg+xml" });
+}
+
+/** Generate the content of the {@link current} sheet. */
+function getSheet(design: Design, height: number): string {
+	const mode = current.$tag;
+	const clipPath = toSVGPath(current.grid.$getBorderPath());
+	return getClip(clipPath) +
+		`<g transform="${getTransform(height)}">` +
+		getBorderLayer(clipPath) +
+		getShadeLayer(design, mode) +
+		getEdgeLayer(design, mode) +
+		getHingeLayer(design, mode) +
+		getRidgeLayer(design, mode) +
+		getAxisParallelLayer(design, mode) +
+		getJunctionLayer(design, mode) +
+		getDotLayer(design, mode) +
+		getVertexLayer(design, mode) +
+		getLabelLayer(design, mode) +
+		`</g>`;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Generate the CSS rules. */
+/**
+ * Generate the CSS rules for the {@link current} sheet, scoped by its tag,
+ * as the stroke widths and the font size depend on the scale of the sheet.
+ */
 function getStyle(): string {
 	const {
 		border, hinge, ridge, junction, grid, shade,
 		label, edge, vertex, dot, axisParallel,
 	} = style;
-	const s = ProjectService.scale.value;
-	const fontSize = label.size * ProjectService.getSmoothShrinkFactor() / s;
+	const s = current.$scale;
+	const fontSize = label.size * current.$smoothShrink / s;
 	const text = `dominant-baseline:middle;text-anchor:middle;font-size:${fontSize}px;font-family:Arial`;
-	const result =
-		`.hidden{opacity:0;}` +
+	const rules =
 		`.border{${lineStyle(border.color, border.width)}}` +
 		`.edge{${lineStyle(edge.color, edge.width)}}` +
 		`.edge.selected{${lineStyle(edge.selected, edge.hover)}}` +
@@ -80,17 +108,23 @@ function getStyle(): string {
 		`.label.vertex{fill:${toHex(vertex.selected)}}` +
 		`.dot{${lineStyle(dot.color, dot.width, dot.fill)}}` +
 		`.glow{${lineStyle(label.border, label.glow, label.border)};${text}}`;
-	return `<style>${result}</style>`;
+	const scope = "." + current.$tag + " ";
+	return rules.replace(/(^|\})\./g, "$1" + scope + ".");
 }
 
 /** Generate the border clipping. */
 function getClip(clipPath: string): string {
-	return `<defs><clipPath id="clip"><path d="${clipPath}" /></clipPath></defs>`;
+	return `<defs><clipPath id="${clipId()}"><path d="${clipPath}" /></clipPath></defs>`;
+}
+
+/** The id of the border clipping of the {@link current} sheet. */
+function clipId(): string {
+	return "clip-" + current.$tag;
 }
 
 /** The global transformation. */
-function getTransform(sheet: Sheet, height: number): string {
-	const s = ProjectService.scale.value;
+function getTransform(height: number): string {
+	const s = current.$scale;
 	const horOffset = MARGIN;
 	const verOffset = height - MARGIN;
 	return `translate(${horOffset} ${verOffset}) scale(${s} ${-s})`;
@@ -100,41 +134,44 @@ function getTransform(sheet: Sheet, height: number): string {
 // Layers
 ////////////////////////////////////////////////////////////////////////////////
 
-function getBorderLayer(sheet: Sheet, borderPath: string): string {
+function getBorderLayer(borderPath: string): string {
 	let result = `<path class="border" d="${borderPath}" />`;
 	if(settings.display.grid || includeHiddenElement) {
 		const graphics = new SvgGraphics();
 		graphics.$class = "grid" + (settings.display.grid ? "" : " hidden");
-		sheet.grid.$drawGrid(graphics);
+		current.grid.$drawGrid(graphics);
 		result += graphics.$get();
 	}
 	return layer(result);
 }
 
-function getShadeLayer(design: Design): string {
-	if(design.mode != "layout") return "";
+function getShadeLayer(design: Design, mode: DesignMode): string {
+	if(mode != "layout") return "";
 	const graphics = new SvgGraphics();
 	graphics.$class = "shade";
-	for(const control of SelectionController.selections as (River | Flap)[]) {
-		fillContours(graphics, control.$graphics.contours!, 0);
+	const objects: (Flap | River)[] =
+		[...design.layout.$flaps, ...design.layout.$rivers.values()];
+	for(const obj of objects) {
+		if(!obj.$appearsSelected) continue;
+		fillContours(graphics, obj.$graphics.contours!, 0);
 	}
 	return layer(graphics.$get(), true);
 }
 
-function getEdgeLayer(design: Design): string {
-	if(design.mode != "tree") return "";
+function getEdgeLayer(design: Design, mode: DesignMode): string {
+	if(mode != "tree") return "";
 	const graphics = new SvgGraphics();
 	for(const edge of design.tree.$edges.values()) {
-		graphics.$class = "edge" + (edge.$selected ? " selected" : "");
+		graphics.$class = "edge" + (edge.$appearsSelected ? " selected" : "");
 		edge.$drawLine(graphics);
 		graphics.$addPath();
 	}
 	return layer(graphics.$get(), true);
 }
 
-function getHingeLayer(design: Design): string {
+function getHingeLayer(design: Design, mode: DesignMode): string {
 	const hidden = !settings.display.hinge;
-	if(design.mode != "layout" || hidden && !includeHiddenElement) return "";
+	if(mode != "layout" || hidden && !includeHiddenElement) return "";
 	const objects =
 		[...design.layout.$flaps, ...design.layout.$rivers.values()];
 	const graphics = new SvgGraphics();
@@ -149,9 +186,9 @@ function getHingeLayer(design: Design): string {
 	return layer(graphics.$get(), true, hidden);
 }
 
-function getRidgeLayer(design: Design): string {
+function getRidgeLayer(design: Design, mode: DesignMode): string {
 	const hidden = !settings.display.ridge;
-	if(design.mode != "layout" || hidden && !includeHiddenElement) return "";
+	if(mode != "layout" || hidden && !includeHiddenElement) return "";
 	const objects =
 		[...design.layout.$flaps, ...design.layout.$rivers.values()];
 	const graphics = new SvgGraphics();
@@ -167,9 +204,9 @@ function getRidgeLayer(design: Design): string {
 	return layer(graphics.$get(), true, hidden);
 }
 
-function getAxisParallelLayer(design: Design): string {
+function getAxisParallelLayer(design: Design, mode: DesignMode): string {
 	const hidden = !settings.display.axialParallel;
-	if(design.mode != "layout" || hidden && !includeHiddenElement) return "";
+	if(mode != "layout" || hidden && !includeHiddenElement) return "";
 	const graphics = new SvgGraphics();
 	graphics.$class = "axis-parallel";
 	for(const stretch of design.layout.$stretches.values()) {
@@ -180,9 +217,9 @@ function getAxisParallelLayer(design: Design): string {
 	return layer(graphics.$get(), true, hidden);
 }
 
-function getJunctionLayer(design: Design): string {
-	if(design.mode != "layout") return "";
-	const s = ProjectService.scale.value;
+function getJunctionLayer(design: Design, mode: DesignMode): string {
+	if(mode != "layout") return "";
+	const s = current.$scale;
 	const graphics = new SvgGraphics();
 	graphics.$class = "junction";
 	for(const junction of design.layout.$junctions.values()) {
@@ -191,9 +228,9 @@ function getJunctionLayer(design: Design): string {
 	return layer(graphics.$get(), true, false, `style="opacity:${style.junction.alpha}"`);
 }
 
-function getDotLayer(design: Design): string {
+function getDotLayer(design: Design, mode: DesignMode): string {
 	const hidden = !settings.display.dot;
-	if(design.mode != "layout" || hidden && !includeHiddenElement) return "";
+	if(mode != "layout" || hidden && !includeHiddenElement) return "";
 	const graphics = new SvgGraphics();
 	graphics.$class = "dot";
 	for(const f of design.layout.$flaps) {
@@ -202,24 +239,24 @@ function getDotLayer(design: Design): string {
 	return layer(graphics.$get(), false, hidden);
 }
 
-function getVertexLayer(design: Design): string {
-	if(design.mode != "tree") return "";
+function getVertexLayer(design: Design, mode: DesignMode): string {
+	if(mode != "tree") return "";
 	const graphics = new SvgGraphics();
 	for(const v of design.tree.$vertices) {
-		graphics.$class = "vertex" + (v.$selected ? " selected" : "");
+		graphics.$class = "vertex" + (v.$appearsSelected ? " selected" : "");
 		v.$drawDot(graphics);
 	}
 	return layer(graphics.$get(), false);
 }
 
-function getLabelLayer(design: Design): string {
+function getLabelLayer(design: Design, mode: DesignMode): string {
 	const hidden = !settings.display.label;
 	if(hidden && !includeHiddenElement) return "";
 	let result = "";
-	const s = ProjectService.scale.value;
+	const s = current.$scale;
 	const objects: LabelView[] = [];
-	if(design.mode == "layout") objects.push(...design.layout.$flaps);
-	if(design.mode == "tree") {
+	if(mode == "layout") objects.push(...design.layout.$flaps);
+	if(mode == "tree") {
 		for(const v of design.tree.$vertices) objects.push(v);
 		objects.push(...design.tree.$edges.values());
 	}
@@ -228,7 +265,7 @@ function getLabelLayer(design: Design): string {
 		const text = l.$text;
 		if(text) {
 			const offset = l.$offset;
-			const sel = design.mode == "tree" && obj.$selected ? " " + obj.type.toLowerCase() : "";
+			const sel = mode == "tree" && obj.$appearsSelected ? " " + obj.type.toLowerCase() : "";
 			result += `<g transform="translate(${l.x - offset.x / s} ${l.y + offset.y / s}) scale(1 -1)">` +
 				`<text class="glow">${text}</text><text class="label${sel}">${text}</text></g>`;
 		}
@@ -245,7 +282,7 @@ function layer(
 ): string {
 	attr = attr ? " " + attr : "";
 	if(hidden) attr += ` class="hidden"`;
-	return clipped ? `<g clip-path="url(#clip)"${attr}>${content}</g>` : `<g${attr}>${content}</g>`;
+	return clipped ? `<g clip-path="url(#${clipId()})"${attr}>${content}</g>` : `<g${attr}>${content}</g>`;
 }
 
 function toSVGPath(path: Path): string {
@@ -257,7 +294,7 @@ function toSVGPath(path: Path): string {
 }
 
 function lineStyle(color: number, width: number, fill?: number): string {
-	const sh = ProjectService.shrink.value;
+	const sh = current.$shrink;
 	return `stroke:${toHex(color)};stroke-width:${width * sh};` +
 		`fill:${fill === undefined ? "none" : toHex(fill)};vector-effect:non-scaling-stroke`;
 }

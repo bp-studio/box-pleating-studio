@@ -7,7 +7,7 @@ import { useControlEventBoundary } from "./controlEventBoundary";
 import { ScrollView } from "./scrollView";
 import { useRenderer } from "./renderer";
 import { setup } from "./contextManager";
-import { recordFrame } from "./frameRate";
+import { recordFrame } from "app/utils/frameRateUtility";
 
 import type { FederatedPointerEvent, Renderer } from "pixi.js";
 import type { ControlEventBoundary } from "./controlEventBoundary";
@@ -46,8 +46,12 @@ namespace Display {
 		stage = new Container();
 		designs = new Container();
 		ui = new Container();
-		stage.addChild(designs, ui);
+		stage.addChild(designs, ui, scrollView.$view);
 		stage.eventMode = "static";
+
+		// Avoid hovering effects on other objects while using the scrollbars
+		scrollView.addEventListener("grab", () => $setInteractive(false));
+		scrollView.addEventListener("release", () => $setInteractive(true));
 
 		useBackground(renderer);
 		boundary = useControlEventBoundary(renderer, stage);

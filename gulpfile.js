@@ -50,6 +50,7 @@ const deployMsg = `Before releasing, please check the following steps:
 5. Add GA tracking to new functionalities.
 6. Add relevant tests, and make sure that new codes are covered.
 7. Update user manual webpage if needed.
+8. Deploy to DEV at least once, and run BrowserStack check.
 Are you sure you want to deploy?"`;
 
 export const deployPub = () => seriesIf(

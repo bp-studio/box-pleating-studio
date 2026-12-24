@@ -107,7 +107,8 @@
 		},
 		"view": {
 			"tree": "Estructura de árbol",
-			"layout": "Distribución"
+			"layout": "Distribución",
+			"split": "Lado a lado"
 		},
 		"tab": {
 			"clone": "Clonar",

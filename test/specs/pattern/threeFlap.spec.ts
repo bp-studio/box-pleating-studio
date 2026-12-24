@@ -1,4 +1,4 @@
-/* eslint-disable vitest/no-conditional-expect */
+/* eslint-disable rstest/no-conditional-expect */
 import { describe, it, expect } from "@rstest/core";
 
 import { THREE_PERMUTATION, expectNoOverlap, expectRepo, generateFromFlaps, transpose } from "./util";

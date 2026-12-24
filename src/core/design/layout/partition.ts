@@ -33,7 +33,6 @@ export interface CornerMap {
  * {@link Partition} corresponds to a single {@link Device}.
  */
 //=================================================================
-
 export class Partition implements ISerializable<JPartition> {
 
 	public readonly $configuration: Configuration;

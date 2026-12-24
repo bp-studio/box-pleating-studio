@@ -7,11 +7,13 @@ import { MAX_SHEET_SIZE, MIN_RECT_SIZE } from "shared/types/constants";
 import {
 	fitRange, leastOutsideShift, rectangularConstrain
 } from "./constrain";
+import { resizeRect } from "./resize";
 
 import type { Path, TransformationMatrix } from "shared/types/geometry";
 import type { GraphicsLike } from "client/utils/contourUtil";
 import type { JSheet } from "shared/json";
 import type { Sheet } from "../sheet";
+import type { Bounds, HandleDirection } from "./constrain";
 
 const DEFAULT_SIZE = 16;
 
@@ -20,7 +22,6 @@ const DEFAULT_SIZE = 16;
  * {@link RectangularGrid} is the most basic grid.
  */
 //=================================================================
-
 export class RectangularGrid extends Grid {
 
 	private _testWidth: number;
@@ -179,12 +180,8 @@ export class RectangularGrid extends Grid {
 		return Direction.B;
 	}
 
-	public $drawBorder(border: GraphicsLike): void {
-		border.rect(0, 0, this._width.value, this._height.value);
-	}
-
-	public $getBorderPath(): Path {
-		const w = this._width.value, h = this._height.value;
+	public $getBorderPath(size: IDimension = this): Path {
+		const { width: w, height: h } = size;
 		return [
 			{ x: 0, y: 0 },
 			{ x: w, y: 0 },
@@ -193,15 +190,20 @@ export class RectangularGrid extends Grid {
 		];
 	}
 
-	public $drawGrid(grid: GraphicsLike): void {
-		for(let i = 1; i < this._height.value; i++) {
+	public $drawGrid(grid: GraphicsLike, size: IDimension = this): void {
+		const { width, height } = size;
+		for(let i = 1; i < height; i++) {
 			grid.moveTo(0, i);
-			grid.lineTo(this._width.value, i);
+			grid.lineTo(width, i);
 		}
-		for(let i = 1; i < this._width.value; i++) {
+		for(let i = 1; i < width; i++) {
 			grid.moveTo(i, 0);
-			grid.lineTo(i, this._height.value);
+			grid.lineTo(i, height);
 		}
+	}
+
+	public $getResized(dir: HandleDirection, v: IPoint): Bounds {
+		return resizeRect(this, dir, v, this._anchors());
 	}
 
 	public $getTransformMatrix(
@@ -214,6 +216,8 @@ export class RectangularGrid extends Grid {
 	}
 
 	public readonly $offset: IPoint = { x: 0, y: 0 };
+
+	public readonly $cornerResizable = true;
 
 	public get $renderHeight(): number {
 		return this._height.value;

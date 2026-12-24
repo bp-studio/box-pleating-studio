@@ -7,7 +7,9 @@ test("Migration from v0.6 settings", async ({ page }) => {
 	await page.reload();
 	const studio = new StudioPage(page);
 	await studio.initialized();
-	const storage = structuredClone(await page.evaluate(() => window.localStorage));
+	const storage = structuredClone(
+		await page.evaluate(() => window.localStorage)
+	);
 	const settings = JSON.parse(storage.settings);
 	expect(settings).toHaveProperty("display");
 });

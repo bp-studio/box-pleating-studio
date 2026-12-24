@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "@rstest/core";
 
-import { getFrameRate, recordFrame, resetFrameRate } from "client/screen/frameRate";
+import { getFrameRate, recordFrame, resetFrameRate } from "app/utils/frameRateUtility";
 
 const SAMPLE_SIZE = 60;
 

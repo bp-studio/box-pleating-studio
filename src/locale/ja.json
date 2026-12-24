@@ -107,7 +107,8 @@
 		},
 		"view": {
 			"tree": "木構造",
-			"layout": "配置"
+			"layout": "配置",
+			"split": "並べて表示"
 		},
 		"tab": {
 			"clone": "クローン",

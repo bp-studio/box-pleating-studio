@@ -28,7 +28,6 @@ export interface UnionResult {
  * and match the components to the source {@link Polygon}s.
  */
 //=================================================================
-
 export class RoughUnion extends AAUnion {
 
 	protected override readonly _chainer = new UnionChainer();

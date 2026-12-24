@@ -5,6 +5,7 @@ import { CursorController } from "./cursorController";
 import { $isTouch, MOUSE_MIDDLE_BUTTON } from "./share";
 import { ZoomController } from "./zoomController";
 import { display } from "client/screen/display";
+import { isScrollable } from "client/screen/scrollUtils";
 import { KeyboardController } from "./keyboardController";
 import { TapController } from "./tapController";
 import { norm } from "shared/types/geometry";
@@ -45,20 +46,15 @@ export namespace ScrollController {
 		document.addEventListener("touchend", pointerUp);
 		document.addEventListener("contextmenu", menu);
 
-		display.scrollView.$onScroll(p => {
-			if(_scrolling) return;
-			const sheet = ProjectService.sheet.value;
-			if(!sheet) return;
-			sheet.$scroll = p;
-			// By the wheel, the touchpad, or the scrollbar
-			Analytics.input("pan", "scroll", true);
+		display.scrollView.$onScroll(() => {
+			// By the wheel, the touchpad, the keyboard, or the scrollbar
+			Analytics.input("pan", "scroll", { burst: true });
 		});
 
-		// Restore the scroll position as we switch the view
+		// The viewport might have changed while the sheet was inactive,
+		// so we check the scroll position as we switch the view.
 		watch(ProjectService.sheet, sheet => {
-			if(!sheet) return;
-			display.scrollView.$updateScrollbar();
-			display.scrollView.$scrollTo(sheet.$scroll.x, sheet.$scroll.y);
+			if(sheet) display.scrollView.$updateScrollbar();
 		});
 	}
 
@@ -84,7 +80,7 @@ export namespace ScrollController {
 	export function $tryKeyStart(event: KeyboardEvent): boolean {
 		if(event.key != " ") return false;
 		event.preventDefault();
-		if(display.scrollView.$isScrollable) display.canvas.style.cursor = "move";
+		if(isScrollable()) display.canvas.style.cursor = "move";
 		return true;
 	}
 

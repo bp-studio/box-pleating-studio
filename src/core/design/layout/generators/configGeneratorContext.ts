@@ -12,7 +12,6 @@ import type { JJunction, JJunctions, JOverlap, JPartition, OverlapId } from "sha
  * during the course of generating {@link Configuration}s.
  */
 //=================================================================
-
 export class ConfigGeneratorContext {
 
 	public readonly $singleMode: boolean = false;

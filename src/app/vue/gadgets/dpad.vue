@@ -39,7 +39,8 @@
 	defineOptions({ name: "DPad" });
 
 	const show = computed(() =>
-		isTouch && Settings.showDPad && Studio.draggableSelected
+		isTouch && Settings.showDPad &&
+		(Studio.draggableSelected || Studio.resizingSheet !== null)
 	);
 
 </script>

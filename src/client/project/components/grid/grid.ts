@@ -1,4 +1,5 @@
 import { Destructible } from "client/base/destructible";
+import { drawPath } from "client/utils/contourUtil";
 
 import type { ITagObject } from "client/shared/interface";
 import type { GraphicsLike } from "client/utils/contourUtil";
@@ -6,6 +7,7 @@ import type { Path, TransformationMatrix } from "shared/types/geometry";
 import type { Direction } from "shared/types/direction";
 import type { GridType, JSheet } from "shared/json";
 import type { Sheet } from "../sheet";
+import type { Bounds, HandleDirection } from "./constrain";
 import type { Project } from "client/project/project";
 
 //=================================================================
@@ -13,7 +15,6 @@ import type { Project } from "client/project/project";
  * {@link Grid} is the base class of different types of grids.
  */
 //=================================================================
-
 export abstract class Grid extends Destructible
 	implements ISerializable<JSheet>, ITagObject {
 
@@ -56,14 +57,30 @@ export abstract class Grid extends Destructible
 	/** Decide the label direction by coordinates. */
 	public abstract $getLabelDirection(x: number, y: number): Direction;
 
-	/** The method of drawing the border. */
-	public abstract $drawBorder(border: GraphicsLike): void;
+	/** The method of drawing the border. See {@link $getBorderPath}. */
+	public $drawBorder(border: GraphicsLike, size?: IDimension): void {
+		drawPath(border, this.$getBorderPath(size));
+	}
 
-	/** Returns the border path. */
-	public abstract $getBorderPath(): Path;
+	/**
+	 * Returns the border path.
+	 * @param size The size of the sheet, if not the current one. This is for
+	 * previewing the resizing.
+	 */
+	public abstract $getBorderPath(size?: IDimension): Path;
 
-	/** The method of drawing the grid lines. */
-	public abstract $drawGrid(grid: GraphicsLike): void;
+	/** The method of drawing the grid lines. See {@link $getBorderPath}. */
+	public abstract $drawGrid(grid: GraphicsLike, size?: IDimension): void;
+
+	/** Whether the sheet can be resized by dragging the corners. */
+	public abstract readonly $cornerResizable: boolean;
+
+	/**
+	 * The new range of the sheet, in the current coordinates, after dragging
+	 * the handle of the given direction by the given vector. This doesn't
+	 * change the sheet.
+	 */
+	public abstract $getResized(dir: HandleDirection, v: IPoint): Bounds;
 
 	/** Find the point on the grid that is closest to the given point. */
 	public abstract $constrain(p: IPoint): IPoint;

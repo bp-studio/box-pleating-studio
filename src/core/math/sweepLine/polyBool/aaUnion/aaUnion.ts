@@ -18,7 +18,6 @@ import type { Polygon } from "shared/types/geometry";
  * so unexpected results may occur if the input does not meet these conditions.
  */
 //=================================================================
-
 export class AAUnion extends UnionBase {
 
 	protected override readonly _chainer = new Chainer();

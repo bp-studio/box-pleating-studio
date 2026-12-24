@@ -8,7 +8,6 @@ import type { Fraction } from "./fraction";
  * invalid parameters (usually means overflowing).
  */
 //=================================================================
-
 export class InvalidParameterError extends Error {
 	constructor() {
 		super("Parameters are not valid");

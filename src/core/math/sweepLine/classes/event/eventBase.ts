@@ -9,7 +9,6 @@ import type { EndEvent, StartEvent, SweepEvent } from ".";
  * object literals for JavaScript engines.
  */
 //=================================================================
-
 export abstract class EventBase {
 	/**
 	 * The key for quick comparison.

@@ -20,7 +20,6 @@ import type { AAUnion } from "../aaUnion/aaUnion";
  * specialized {@link AAUnion}, and is used only when needed.
  */
 //=================================================================
-
 export class GeneralUnion extends UnionBase {
 
 	protected override readonly _chainer = new Chainer();

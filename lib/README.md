@@ -11,9 +11,6 @@ Those including:
   replacing the unmaintained html-minifier-loader, which doesn't support html-minifier v5 (ESM-only and async).
 - LZMA: The released file by [LZMA.js](https://github.com/LZMA-JS/LZMA-JS) contains minification error which makes it unusable, the file here fixed the error.
 - Include: This contains the precompiled static library and/or header files of:
-  - [NLopt](https://github.com/stevengj/nlopt)\
-  	This is a specially compiled version that runs only the SLSQP algorithm and nothing else.
-    It comes in two varieties, one with and one without multiple processing.
   - [SimpleOMP](https://github.com/MuTsunTsai/simpleomp)\
     A lightweight OpenMP implementation for Emscripten.
 - Optimizer: The compiled WASM files of the optimizer.

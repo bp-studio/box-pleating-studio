@@ -41,6 +41,12 @@ export namespace Interaction {
 	let pointerHeld = false;
 
 	/**
+	 * Whether the pointer is held on a resize handle, in which case the
+	 * selection logics are skipped.
+	 */
+	let handleHeld = false;
+
+	/**
 	 * In case of touching, we don't process the touchStart event immediately,
 	 * because it could be that the user is trying to perform a two-finger
 	 * zooming, and to process immediately will result in flashes. Instead, we
@@ -71,11 +77,13 @@ export namespace Interaction {
 
 		Project.$onFatalError = () => {
 			pointerHeld = false;
+			DragController.$cancelSheetResize();
 			DragController.$dragEnd(); // Stop any further dragging.
 		};
 
 		display.$on("mousemove", e => {
-			const sheet = ProjectService.sheet.value;
+			const design = ProjectService.project.value?.design;
+			const sheet = design?.$sheetAt(e.global);
 			if(!sheet) return;
 			const local = sheet.$view.toLocal(e.global);
 			mouseCoordinates.value = {
@@ -90,8 +98,10 @@ export namespace Interaction {
 	}
 
 	function blur(): void {
-		// Switching window or tab will cancel drag-selecting.
+		// Switching window or tab will cancel drag-selecting, as well as
+		// resizing the sheet.
 		pointerHeld = false;
+		DragController.$cancelSheetResize();
 		SelectionController.$endDrag(true);
 	}
 
@@ -115,10 +125,14 @@ export namespace Interaction {
 		const dragging = DragController.$dragEnd();
 		const dragSelecting = SelectionController.$endDrag();
 		ScrollController.$tryEnd(event);
-		if(!dragging && !dragSelecting && !event.ctrlKey && !event.metaKey) {
+		if(
+			!dragging && !dragSelecting && !handleHeld &&
+			!event.ctrlKey && !event.metaKey
+		) {
 			SelectionController.$processNext();
 		}
 		pointerHeld = false;
+		handleHeld = false;
 	}
 
 	function touchEnd(event: TouchEvent): void {
@@ -138,15 +152,34 @@ export namespace Interaction {
 		if(event.touches.length >= 1) return; // End of zooming
 		const dragging = SelectionController.$endDrag();
 		const noTouch = event.touches.length == 0;
-		if(noTouch && !dragging && !LongPressController.$triggered) {
+		if(
+			noTouch && !dragging && !handleHeld &&
+			!LongPressController.$triggered
+		) {
 			SelectionController.$processNext();
 		}
+		handleHeld = false;
 		DragController.$dragEnd();
 	}
 
+	/**
+	 * When the panes are split, interacting with a pane makes it active.
+	 * This doesn't apply to touches beyond the first one, which are for
+	 * scrolling and zooming the pane of the first touch.
+	 */
+	function focusPane(event: MTEvent): void {
+		const design = ProjectService.project.value!.design;
+		if($isTouch(event) && event.touches.length > 1) return;
+		const target = design.$sheetAt($getEventCenter(event));
+		if(target == design.sheet) return;
+		// Carry over the selections, as they are mirrored in the other pane
+		SelectionController.$selectDuals();
+		design.$focus(target.$tag);
+	}
+
 	function pointerDown(event: MTEvent): void {
-		const sheet = ProjectService.sheet.value;
-		if(!sheet) return;
+		if(!ProjectService.project.value) return;
+		focusPane(event);
 
 		const el = document.activeElement;
 		if(el instanceof HTMLElement) el.blur();
@@ -164,6 +197,7 @@ export namespace Interaction {
 				initScroll(event, method);
 				return;
 			}
+			if(display.scrollView.$pointerDown(event)) return;
 		} else {
 			const touchCount = event.touches.length;
 			if(touchCount > 1) {
@@ -190,7 +224,19 @@ export namespace Interaction {
 
 		// As we get here, it must be a left click of the mouse or a single
 		// touch
+		singlePointerDown(event);
+	}
+
+	function singlePointerDown(event: MTEvent): void {
 		CursorController.$setDown(event);
+
+		// The resize handles of the selected flaps go before the selection.
+		handleHeld = DragController.$tryInitResize(event);
+		if(handleHeld) {
+			pointerHeld = true;
+			return;
+		}
+
 		if($isTouch(event)) {
 			TapController.$start();
 			LongPressController.$init();
@@ -240,7 +286,10 @@ export namespace Interaction {
 
 		// In case of touch event, reselection will not trigger dragging
 		// immediately.
-		if(SelectionController.$tryReselect(event) && !$isTouch(event)) {
+		if(
+			!handleHeld &&
+			SelectionController.$tryReselect(event) && !$isTouch(event)
+		) {
 			// This line is put here to avoid cyclic importing
 			DragController.$init(event);
 		}
@@ -259,10 +308,13 @@ export namespace Interaction {
 	}
 
 	function wheel(event: WheelEvent): void {
-		if(event.ctrlKey || event.metaKey) {
-			event.preventDefault();
-			ZoomController.$wheel(event);
-		}
+		event.preventDefault();
+		// The pane under the cursor, which is not necessarily the active one
+		const design = ProjectService.project.value?.design;
+		if(!design) return;
+		const sheet = design.$sheetAt({ x: event.offsetX, y: event.offsetY });
+		if(event.ctrlKey || event.metaKey) ZoomController.$wheel(event, sheet);
+		else display.scrollView.$wheel(event, sheet);
 	}
 
 	function initScroll(event: MTEvent, method: string): void {

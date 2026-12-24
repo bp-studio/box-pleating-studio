@@ -19,7 +19,6 @@ const draggingSession = new Set<MoveCommand>();
  * {@link MoveCommand} is when the user moves an object.
  */
 //=================================================================
-
 export class MoveCommand extends Command implements JMoveCommand {
 
 	public static $onDragStart(): void {

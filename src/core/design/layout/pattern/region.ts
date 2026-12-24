@@ -23,7 +23,6 @@ export interface IRegionShape {
  * {@link Region} is a single axis-parallel region.
  */
 //=================================================================
-
 export abstract class Region {
 
 	public abstract readonly $shape: Cache<IRegionShape>;

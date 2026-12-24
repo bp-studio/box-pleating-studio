@@ -1,5 +1,6 @@
 import { describe, it, expect } from "@rstest/core";
 
+import { stableSort } from "shared/polyfill/stableSort";
 import { toReversed } from "shared/polyfill/toReversed";
 import { flatMap } from "shared/polyfill/flatMap";
 import { matchAll } from "shared/polyfill/matchAll";
@@ -11,6 +12,37 @@ describe("Polyfill", () => {
 		it("Reverses an array", () => {
 			const arr = [1, 2, 3, 4];
 			expect(toReversed(arr)).to.eql(arr.toReversed());
+		});
+	});
+
+	describe("stableSort", () => {
+		/**
+		 * An unstable sort which reverses equal elements,
+		 * simulating the behavior of old V8.
+		 */
+		function unstable<T>(this: T[], compare: (a: T, b: T) => number): T[] {
+			return this.reverse().sort(compare);
+		}
+
+		it("Preserves the order of equal elements", () => {
+			const arr = Array.from(
+				{ length: 30 },
+				(_, i) => ({ key: i % 3, i })
+			);
+			const compare = (a: { key: number }, b: { key: number }): number =>
+				a.key - b.key;
+			const expected = [...arr].sort(compare);
+			expect(stableSort(arr, unstable, compare)).to.eql(expected);
+		});
+
+		it("Sorts in the same way as the native one", () => {
+			// With holes and undefined
+			// eslint-disable-next-line no-sparse-arrays
+			const create = (): unknown[] => [10, undefined, 9, , 1, "b", "a", 1];
+			const result = stableSort(create(), Array.prototype.sort);
+			const native = create().sort();
+			expect(result).to.eql(native);
+			expect(Object.keys(result)).to.eql(Object.keys(native));
 		});
 	});
 

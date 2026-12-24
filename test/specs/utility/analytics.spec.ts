@@ -2,7 +2,7 @@ import { describe, it, expect } from "@rstest/core";
 
 import {
 	ActivityClock, IDLE_CAP, MILESTONES, createStore, deviceSpec, diffHotkeys,
-	getLevel, percentile, splitData
+	getLevel, inputKey, inputParams, percentile, splitData
 } from "app/utils/analyticsUtility";
 
 import type { AnalyticsStore } from "app/utils/analyticsUtility";
@@ -87,5 +87,14 @@ describe("Analytics", () => {
 		expect(deviceSpec(8, 4)).to.equal("8c4g");
 		expect(deviceSpec(4, undefined)).to.equal("4c?g");
 		expect(deviceSpec(undefined, undefined)).to.equal("?c?g");
+	});
+
+	it("Reports the targets of inputs separately", () => {
+		const plain = inputKey("move.arrow");
+		expect(inputParams(plain)).to.deep.equal({ data1: "move.arrow" });
+		const targeted = inputKey("move.dpad", "flap");
+		expect(targeted).not.to.equal(inputKey("move.dpad", "handle"));
+		expect(inputParams(targeted))
+			.to.deep.equal({ data1: "move.dpad", data2: "flap" });
 	});
 });

@@ -59,6 +59,148 @@ export function getDots(location: IPoint, w: number, h: number): IPoint[] {
 	];
 }
 
+/** The number of flap tips outside the grid. */
+export function countTipsOutside(
+	location: IPoint, w: number, h: number, contains: Predicate<IPoint>
+): number {
+	return getDots(location, w, h).filter(p => !contains(p)).length;
+}
+
+export interface FlapGeometry {
+	readonly x: number;
+	readonly y: number;
+	readonly width: number;
+	readonly height: number;
+	readonly radius: number;
+}
+
+/** A rectangle in the sheet coordinates. */
+export interface Bounds {
+	readonly left: number;
+	readonly right: number;
+	readonly bottom: number;
+	readonly top: number;
+}
+
+/** The direction of a resize handle; each component is -1, 0 or 1. */
+export interface HandleDirection {
+	readonly x: number;
+	readonly y: number;
+}
+
+/** The upper limits of resizing flaps. */
+export interface ResizeLimits {
+	readonly radius: number;
+	/** The limit of both the width and the height. */
+	readonly size: number;
+}
+
+/**
+ * The geometry of a flap after dragging one of its resize handles by the
+ * given vector. The horizontal and the vertical handles change the width and
+ * the height respectively, keeping the opposite side of the hinge rectangle
+ * fixed. The diagonal ones change the radius, keeping the flap itself fixed.
+ * In either case, the dragged side (or corner) follows the pointer.
+ *
+ * The radius, the width and the height do not grow beyond the given limits,
+ * but values already beyond them are kept. If the result is not accepted by
+ * `isValid`, the closest value towards the original one that is accepted will
+ * be used instead.
+ */
+export function resizeFlap(
+	start: FlapGeometry, dir: HandleDirection, v: IPoint,
+	limits: ResizeLimits, isValid: Predicate<FlapGeometry>
+): FlapGeometry {
+	const { x: sx, y: sy } = dir;
+
+	// The number of grid units by which the dragged side (or corner) moves
+	let target: number;
+	let make: (k: number) => FlapGeometry;
+	if(sx && sy) {
+		// The vector is projected onto the diagonal, which gives the movement
+		// of the corner along each axis, one unit per unit of radius.
+		const r = start.radius;
+		target = Math.round((v.x * sx + v.y * sy) / 2);
+		const max = Math.max(limits.radius, r);
+		target = Math.min(Math.max(target, 1 - r), max - r);
+		make = k => ({ ...start, radius: r + k });
+	} else {
+		const horizontal = sx != 0;
+		const s = horizontal ? sx : sy;
+		const size = horizontal ? start.width : start.height;
+		const pos = horizontal ? start.x : start.y;
+		target = Math.round(s * (horizontal ? v.x : v.y));
+		const max = Math.max(limits.size, size);
+		target = Math.min(Math.max(target, -size), max - size);
+		make = k => {
+			const p = s < 0 ? pos - k : pos;
+			return horizontal ?
+				{ ...start, x: p, width: size + k } :
+				{ ...start, y: p, height: size + k };
+		};
+	}
+	const step = Math.sign(target);
+	for(let k = target; k != 0; k -= step) {
+		const result = make(k);
+		if(isValid(result)) return result;
+	}
+	return start;
+}
+
+/**
+ * Whether the axis-parallel square of the given center and half size overlaps
+ * the given convex polygon (touching counts), by the separating axis theorem.
+ */
+export function squareOverlapsConvex(
+	c: IPoint, half: number, polygon: readonly IPoint[]
+): boolean {
+	const xs = polygon.map(p => p.x);
+	const ys = polygon.map(p => p.y);
+	if(
+		c.x + half < Math.min(...xs) || c.x - half > Math.max(...xs) ||
+		c.y + half < Math.min(...ys) || c.y - half > Math.max(...ys)
+	) return false;
+
+	const n = polygon.length;
+	const center = {
+		x: xs.reduce((a, b) => a + b, 0) / n,
+		y: ys.reduce((a, b) => a + b, 0) / n,
+	};
+	const corners = [-1, 1].flatMap(dx => [-1, 1].map(dy =>
+		({ x: c.x + dx * half, y: c.y + dy * half })
+	));
+	for(let i = 0; i < n; i++) {
+		const a = polygon[i], b = polygon[(i + 1) % n];
+		const side = (q: IPoint): number =>
+			(b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x);
+		const inner = Math.sign(side(center));
+		if(corners.every(q => side(q) * inner < 0)) return false;
+	}
+	return true;
+}
+
+/**
+ * Whether all the given points lie inside the given convex polygon
+ * (touching the boundary counts).
+ */
+export function pointsInConvex(
+	points: readonly IPoint[], polygon: readonly IPoint[]
+): boolean {
+	const n = polygon.length;
+	const center = {
+		x: polygon.reduce((a, p) => a + p.x, 0) / n,
+		y: polygon.reduce((a, p) => a + p.y, 0) / n,
+	};
+	for(let i = 0; i < n; i++) {
+		const a = polygon[i], b = polygon[(i + 1) % n];
+		const side = (q: IPoint): number =>
+			(b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x);
+		const inner = Math.sign(side(center));
+		if(points.some(q => side(q) * inner < 0)) return false;
+	}
+	return true;
+}
+
 export function rectangularConstrain(w: number, h: number, p: IPoint): IPoint {
 	let { x, y } = p;
 	if(x < 0) x = 0;

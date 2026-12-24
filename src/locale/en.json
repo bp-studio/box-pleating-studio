@@ -107,7 +107,8 @@
 		},
 		"view": {
 			"tree": "Tree structure",
-			"layout": "Layout"
+			"layout": "Layout",
+			"split": "Side by side"
 		},
 		"tab": {
 			"clone": "Clone",

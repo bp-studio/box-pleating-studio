@@ -9,7 +9,6 @@ import type { Rational } from "../fraction";
  * {@link Vector} represents a 2D vector.
  */
 //=================================================================
-
 export class Vector extends Couple {
 
 	/** The zero-vector. */

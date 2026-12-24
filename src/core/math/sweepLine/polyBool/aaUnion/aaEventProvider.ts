@@ -18,7 +18,6 @@ const SHIFT_DELTA = 14;
  * line segments.
  */
 //=================================================================
-
 export class AAEventProvider extends EventProvider {
 
 	public $createStart(

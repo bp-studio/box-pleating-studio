@@ -17,6 +17,32 @@ export interface AnalyticsStore {
 	hotkeys?: string;
 }
 
+/** The options of recording an input, reported in `input_usage`. */
+export interface InputOptions {
+	/**
+	 * Whether repeated calls within a short time (such as wheel events of one
+	 * gesture) are counted as one.
+	 */
+	readonly burst?: boolean;
+
+	/** What the input acts on, reported in `data2`. */
+	readonly target?: string;
+}
+
+/**
+ * The key for counting an input, which is the task and the method
+ * (`data1`), followed by the target (`data2`) separated by a space.
+ */
+export function inputKey(action: string, target?: string): string {
+	return target ? action + " " + target : action;
+}
+
+/** The parameters `data1` and `data2` of the given {@link inputKey}. */
+export function inputParams(key: string): Record<string, string> {
+	const [data1, data2] = key.split(" ");
+	return data2 ? { data1, data2 } : { data1 };
+}
+
 /** The maximal length of a parameter value in Google Analytics. */
 export const GA_PARAM_LENGTH = 100;
 

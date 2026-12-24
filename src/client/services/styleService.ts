@@ -4,6 +4,7 @@ import { computed, readonly } from "vue";
 import { BLACK, BLUE, CHARCOAL, DANGER, DARK, GREEN, LIGHT, LIGHT_GREEN, LIGHT_YELLOW, RED, WHITE } from "client/shared/constant";
 import settings from "app/services/settingService";
 import { isDark } from "app/misc/isDark";
+import { mixColor } from "shared/utils/color";
 
 //=================================================================
 /**
@@ -74,20 +75,35 @@ namespace Style {
 		size: 2 / 3,
 	};
 
+	/**
+	 * The hovered color in the tree, mixing the selected color into the normal
+	 * one. A light normal color (in the dark mode) mixes into a more vivid
+	 * color, so less of the selected color is needed to stand out.
+	 */
+	function hovered(color: number): number {
+		return mixColor(color, DANGER, isDark.value ? 0.5 : 0.75);
+	}
+
+	const edgeColor = computed(() =>
+		settings.colorScheme.edge ?? (isDark.value ? LIGHT : BLACK)
+	);
+
 	export const edge = {
 		width: 2,
 		hover: 3,
-		color: computed(() =>
-			settings.colorScheme.edge ?? (isDark.value ? LIGHT : BLACK)
-		),
+		color: edgeColor,
 		selected: DANGER,
+		hovered: computed(() => hovered(edgeColor.value)),
 	};
+
+	const vertexColor = computed(() => isDark.value ? LIGHT : BLACK);
 
 	export const vertex = {
 		size: 4,
 		fill: BLUE,
-		color: computed(() => isDark.value ? LIGHT : BLACK),
+		color: vertexColor,
 		selected: DANGER,
+		hovered: computed(() => hovered(vertexColor.value)),
 		width: 1,
 		hover: 3,
 	};

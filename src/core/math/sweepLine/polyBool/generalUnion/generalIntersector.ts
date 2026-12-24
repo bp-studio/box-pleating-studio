@@ -139,7 +139,6 @@ function generalCross(s1: LineSegment, s2: LineSegment): IPoint {
  * of possibly larger deviation from the input.
  */
 //=================================================================
-
 export class GeneralIntersector extends Intersector {
 
 	public $possibleIntersection(

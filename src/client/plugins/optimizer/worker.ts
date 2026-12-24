@@ -53,7 +53,7 @@ async function load(build: Build): Promise<OptimizerInstance> {
 		mainScriptUrlOrBlob: url,
 
 		print: (msg: string) => {
-			if(msg.startsWith("NLopt")) {
+			if(msg == "Optimizer ready") {
 				console.log(msg);
 				initialized = true;
 				postMessage({ event: "init" });

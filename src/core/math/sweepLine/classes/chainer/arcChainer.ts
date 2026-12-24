@@ -11,7 +11,6 @@ import type { ArcSegment } from "../segment/arcSegment";
  * {@link ArcSegment}s.
  */
 //=================================================================
-
 export class ArcChainer extends Chainer<ArcPath> {
 
 	protected override _chainToPath(id: number, segment: ISegment): ArcPath {

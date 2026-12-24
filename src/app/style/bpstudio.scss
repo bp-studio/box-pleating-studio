@@ -3,22 +3,27 @@
 	overflow: hidden;
 }
 
+/* The scrollbars are drawn by Pixi, see ScrollView. */
 #divWorkspace canvas {
-	position: sticky;
+	display: block;
+}
 
-	/* iPhone 6 */
+/* The divider between the panes in the split view, see ScrollView. */
+#divWorkspace .pane-divider {
+	pointer-events: none;
+
+	position: absolute;
 	top: 0;
-	left: 0;
+
+	height: 100%;
+
+	background: var(--bg-ui);
 }
 
 @media print {
-	#divWorkspace div {
-		width: unset !important;
-		height: unset !important;
-	}
-
-	#divWorkspace canvas {
-		display: none;
+	#divWorkspace canvas,
+	#divWorkspace .pane-divider {
+		display: none !important;
 	}
 
 	#divWorkspace img {
@@ -32,14 +37,6 @@
 }
 
 @media screen {
-	#divWorkspace.scroll-x {
-		overflow-x: scroll;
-	}
-
-	#divWorkspace.scroll-y {
-		overflow-y: scroll;
-	}
-
 	#divWorkspace div {
 		position: absolute;
 		top: 0;

@@ -11,7 +11,6 @@ const projectMap = new WeakMap<Command, Project>();
  * {@link Command} is the base class for editing operations.
  */
 //=================================================================
-
 export abstract class Command implements JCommand {
 
 	public abstract readonly type: CommandType;

@@ -3,7 +3,6 @@ import { Graphics, SmoothGraphics } from "pixi.js";
 
 import { Layer } from "client/shared/layers";
 import { drawLines, fillContours } from "client/utils/contourUtil";
-import ProjectService from "client/services/projectService";
 import { style } from "client/services/styleService";
 import { Draggable } from "client/base/draggable";
 import { Flap } from "./flap";
@@ -143,7 +142,7 @@ export class Device extends Draggable {
 		this._shade.clear();
 		fillContours(this._shade, this.$graphics.contours, style.hinge.color);
 
-		const sh = ProjectService.shrink.value;
+		const sh = this.$sheet.$shrink;
 		this._axisParallels.clear();
 		drawLines(this._axisParallels, this.$graphics.axisParallel);
 		this._axisParallels.stroke({

@@ -4,47 +4,35 @@ import { Container, Graphics, Rectangle, SmoothGraphics } from "pixi.js";
 import settings from "app/services/settingService";
 import { View } from "client/base/view";
 import { FULL_ZOOM, MARGIN } from "client/shared/constant";
-import ProjectService from "client/services/projectService";
 import { display } from "client/screen/display";
-import { Layer, createLayers } from "client/shared/layers";
+import {
+	Layer, createLayers, updateLayerVisibility
+} from "client/shared/layers";
 import { GridType } from "shared/json";
 import { createGrid } from "./grid";
 import { ZoomController } from "client/controllers/zoomController";
 import { style } from "client/services/styleService";
-import { $round } from "client/controllers/share";
-import { getDots } from "./grid/constrain";
-import { applyTransform } from "shared/types/geometry";
 import Analytics from "app/services/analyticsService";
+import { SheetResizer } from "./sheetResizer";
+import { HANDLE_EXTENT } from "./handles";
+import {
+	getCamera, getFittedTransform, getScale, getShrink, paneContains
+} from "./sheetUtil";
 
-import type { TransformationMatrix } from "shared/types/geometry";
+import type {
+	IEditor, LinearPart, Pane, TransformTarget
+} from "./sheetUtil";
 import type { ComputedRef } from "vue";
 import type { Grid } from "./grid/grid";
 import type { ITagObject } from "client/shared/interface";
 import type { Independent } from "client/base/independent";
 import type { Project } from "../project";
 import type { Control } from "client/base/control";
+import type { Design } from "../design";
 import type { DesignMode, JSheet, JViewport, Memento } from "shared/json";
 
-/**
- * An object that can be rotated or flipped, given by its bounding rectangle
- * (degenerated for a point).
- */
-export interface TransformTarget extends IPoint, IDimension {}
-
-/** {@link IEditor} is the associated editing logic for a {@link Sheet}. */
-export interface IEditor {
-	/**
-	 * Transform all the objects, or only the selected ones (see
-	 * {@link $getSelectedTargets}).
-	 */
-	$transform(matrix: TransformationMatrix, selectedOnly?: boolean): void;
-
-	/** The selected objects that can be rotated or flipped. */
-	$getSelectedTargets(): TransformTarget[];
-}
-
-/** The linear parts of the matrices of rotations and flips. */
-type LinearPart = [number, number, number, number];
+/** The minimal margin around the sheet that responds to the pointer. */
+const MIN_HIT_MARGIN = 0.5;
 
 //=================================================================
 /**
@@ -73,8 +61,38 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 	private readonly _type = shallowRef<GridType>(GridType.rectangular);
 	private readonly _grid = shallowRef<Grid>(null!);
 
-	/** Top-level container */
+	/** The container of the sheet, transformed by the scale and scrolling. */
 	public readonly $view: Container = new Container();
+
+	/**
+	 * The top-level container, which clips the {@link $view} to the
+	 * {@link $pane} when the panes are split.
+	 */
+	private readonly _frame: Container = new Container();
+	private readonly _frameMask: Graphics = new Graphics();
+
+	/**
+	 * The {@link Design} to which this sheet belongs. The sheets are created
+	 * in the constructor of the design, so this is set afterwards (see
+	 * {@link $setDesign}). It is reactive so that the computed values below
+	 * won't get stuck with the result before it is set.
+	 */
+	private readonly _design = shallowRef<Design | null>(null);
+
+	private readonly _pane = computed<Pane>(() => {
+		const design = this._design.value;
+		if(design) return design.$getPane(this.$tag);
+		const { width, height } = display.viewport;
+		return { x: 0, y: 0, width, height };
+	});
+
+	/** The camera, including the transition after resizing the sheet. */
+	private readonly _camera = computed(
+		() => this.$resizer.$applyTransition(getCamera(this))
+	);
+
+	/** Separated from {@link _camera}, as scrolling doesn't change it. */
+	private readonly _scale = computed(() => this._camera.value.scale);
 
 	/** The project to which it belongs. */
 	public readonly $project: Project;
@@ -97,6 +115,8 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 
 	private readonly _editor: IEditor;
 
+	public readonly $resizer: SheetResizer;
+
 	constructor(
 		project: Project, parentView: Container,
 		tag: DesignMode, editor: IEditor,
@@ -106,18 +126,21 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 		this.$project = project;
 		this.$tag = tag;
 		this._editor = editor;
+		this.$resizer = new SheetResizer(this, editor);
 
 		if(state) {
 			this.$zoom = state.zoom;
 			this.$scroll = state.scroll;
 		}
 
-		this.$addRootObject(this.$view, parentView);
+		this.$addRootObject(this._frame, parentView);
+		this._frame.addChild(this._frameMask, this.$view);
 		this.$view.addChild(this._mask);
 		this._layers = createLayers(this.$view, this._mask);
 
 		this._layers[Layer.sheet]
 			.addChild(this._borderGraphics, this._gridGraphics);
+		this._layers[Layer.handle].addChild(this.$resizer.$handles.$container);
 
 		this._type.value = json?.type ?? GridType.rectangular;
 		this._grid.value =
@@ -127,7 +150,9 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 		this.$imageDimension = computed(() => this._imageDimension);
 
 		this.$reactDraw(
-			this._drawSheet, this._positioning, this._layerVisibility
+			this._drawSheet, this._positioning,
+			() => updateLayerVisibility(this._layers),
+			() => this.$resizer.$drawHandles(this._design.value?.sheet === this)
 		);
 
 		this._onDestruct(() => {
@@ -213,16 +238,38 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 	// Logics
 	////////////////////////////////////////////////////////////////////////////
 
+	public $setDesign(design: Design): void {
+		this._design.value = design;
+	}
+
+	/** The region of the canvas in which this sheet is shown. */
+	public get $pane(): Pane {
+		return this._pane.value;
+	}
+
+	/** The scale of this sheet, in pixels per grid unit. */
+	public get $scale(): number {
+		return this._scale.value;
+	}
+
+	/** Adjust the stroke width etc. when the scale is too small. */
+	public get $shrink(): number {
+		return getShrink(this.$scale);
+	}
+
+	/** Take the square root of the shrink factor for smoother results. */
+	public get $smoothShrink(): number {
+		return Math.sqrt(this.$shrink);
+	}
+
+	/** Whether the given point on the canvas is inside the {@link $pane}. */
+	public $paneContains(p: IPoint): boolean {
+		return paneContains(this.$pane, p);
+	}
+
+	/** Same as {@link $scale}, but regardless of the ongoing transition. */
 	public $getScale(): number {
-		const viewWidth = display.viewport.width;
-		const viewHeight = display.viewport.height;
-		const factor = this.$zoom / FULL_ZOOM;
-		const grid = this._grid.value;
-		const horizontalScale =
-			(viewWidth - 2 * MARGIN) * factor / grid.$renderWidth;
-		const verticalScale =
-			(viewHeight * factor - MARGIN * 2) / grid.$renderHeight;
-		return Math.min(horizontalScale, verticalScale);
+		return getScale(this.$pane, this.$zoom, this._grid.value);
 	}
 
 	public canSubdivide(): boolean {
@@ -302,16 +349,16 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 	////////////////////////////////////////////////////////////////////////////
 
 	private get _imageDimension(): IDimension {
-		const s = ProjectService.scale.value;
+		const s = this.$getScale();
 		const { x, y } = this._grid.value.$offset;
 		// Extra margin is needed, or the vertices on the boundary will be
-		// difficult to click
-		const hitMargin = 0.5;
+		// difficult to click, and the handles won't respond to hovering
+		const hitMargin = Math.max(MIN_HIT_MARGIN, HANDLE_EXTENT / s);
 		const [width, height] =
 			[this._grid.value.$renderWidth, this._grid.value.$renderHeight];
 		this.$view.hitArea = new Rectangle(
 			x - hitMargin, y - hitMargin,
-			width + x + 2 * hitMargin, height + y + 2 * hitMargin
+			width + 2 * hitMargin, height + 2 * hitMargin
 		);
 		return {
 			width: (width + x * 2) * s + MARGIN * 2,
@@ -326,21 +373,10 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 	 * that's impossible, in which case nothing is changed.
 	 */
 	private _transformTargets(
-		targets: readonly TransformTarget[], [a, b, c, d]: LinearPart
+		targets: readonly TransformTarget[], linear: LinearPart
 	): boolean {
-		const xs = targets.map(t => t.x + t.width / 2);
-		const ys = targets.map(t => t.y + t.height / 2);
-		const cx = Math.round((Math.min(...xs) + Math.max(...xs)) / 2);
-		const cy = Math.round((Math.min(...ys) + Math.max(...ys)) / 2);
-		const matrix: TransformationMatrix =
-			[a, b, c, d, cx - a * cx - b * cy, cy - c * cx - d * cy];
-		const corners = targets.flatMap(t =>
-			getDots(t, t.width, t.height).map(p => applyTransform(p, matrix))
-		);
-		const shift = this.grid.$getFitShift(corners);
-		if(!shift) return false;
-		matrix[4] += shift.x;
-		matrix[5] += shift.y;
+		const matrix = getFittedTransform(targets, linear, this.grid);
+		if(!matrix) return false;
 		display.shield(async () => {
 			this._editor.$transform(matrix, true);
 			await this.$project.design.$batchUpdateManager.$updateComplete;
@@ -352,63 +388,57 @@ export class Sheet extends View implements ISerializable<JSheet>, ITagObject {
 		return [this.$tag, this.toJSON()];
 	}
 
-	/** Toggle layer visibility by user settings. */
-	private _layerVisibility(): void {
-		this._layers[Layer.axisParallels].visible =
-			settings.display.axialParallel;
-		this._layers[Layer.dot].visible = settings.display.dot;
-		this._layers[Layer.hinge].visible = settings.display.hinge;
-		this._layers[Layer.label].visible = settings.display.label;
-		this._layers[Layer.ridge].visible = settings.display.ridge;
-	}
-
-	/** Adjust the position of the container by the scrolling position. */
+	/**
+	 * Adjust the position of the container by the pane and the scrolling
+	 * position, and clip it to the pane when the panes are split.
+	 */
 	private _positioning(): void {
-		const image = this.$imageDimension.value;
-		const vp = display.viewport;
-		this.$view.x =
-			Math.max((vp.width - image.width) / 2, 0) - this.$scroll.x + MARGIN;
-		this.$view.y =
-			Math.max((vp.height + image.height) / 2, image.height) -
-			this.$scroll.y - MARGIN;
+		const pane = this.$pane;
+		const { x, y } = this._camera.value;
+		this.$view.position.set(x, y);
+
+		// Masking is costly, so we do it only when necessary.
+		const split = this._design.value?.split;
+		this._frameMask.clear();
+		if(split) {
+			this._frameMask
+				.rect(pane.x, pane.y, pane.width, pane.height).fill(0);
+		}
+		this._frame.mask = split ? this._frameMask : null;
 	}
 
 	/** Draw the border and grid lines. */
 	private _drawSheet(): void {
-		const s = ProjectService.scale.value;
-		const sh = ProjectService.shrink.value;
+		const s = this.$scale;
+		const sh = this.$shrink;
 		this.$view.scale.set(s, -s);
+
+		// The size and the origin could be different during resizing
+		const grid = this._grid.value;
+		const { $size: size, $origin: origin } = this.$resizer;
+		this._layers[Layer.sheet].position.set(origin.x, origin.y);
+		this._mask.position.set(origin.x, origin.y);
 
 		// Draw border
 		this._borderGraphics.clear();
-		this._grid.value.$drawBorder(this._borderGraphics);
+		grid.$drawBorder(this._borderGraphics, size);
 		this._borderGraphics.stroke({
 			width: style.border.width * sh, color: style.border.color,
 		});
 
 		// Draw layer mask
 		this._mask.clear();
-		this._grid.value.$drawBorder(this._mask);
+		grid.$drawBorder(this._mask, size);
 		this._mask.fill(0);
 
 		// Draw grid lines
 		this._gridGraphics.visible = settings.display.grid;
 		if(this._gridGraphics.visible) {
 			this._gridGraphics.clear();
-			this._grid.value.$drawGrid(this._gridGraphics);
+			grid.$drawGrid(this._gridGraphics, size);
 			this._gridGraphics.stroke({
 				width: style.grid.width * sh, color: style.grid.color,
 			});
 		}
 	}
-}
-
-export function getRelativePoint(
-	point: IPoint, fromSheet: Sheet, toSheet: Sheet
-): IPoint {
-	const fromGrid = fromSheet.grid, toGrid = toSheet.grid;
-	const xFactor = toGrid.$renderWidth / fromGrid.$renderWidth;
-	const yFactor = toGrid.$renderHeight / fromGrid.$renderHeight;
-	const p: IPoint = $round({ x: point.x * xFactor, y: point.y * yFactor });
-	return toGrid.$constrain(p);
 }

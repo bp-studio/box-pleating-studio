@@ -7,10 +7,14 @@ import { Interaction } from "./services/interaction";
 import { ScrollController } from "./controllers/scrollController";
 import { Migration } from "./patches";
 import { parseEdges, parseFlaps } from "shared/utils/treeString";
+import { Flap } from "./project/components/layout/flap";
 
+import type { Draggable } from "./base/draggable";
 import type { IDragController } from "./controllers/dragController";
 import type { ISelectionController } from "./controllers/selectionController";
 import type HistoryManager from "./project/changes/history";
+import type { DesignMode, JSheet } from "shared/json";
+import type { VisibleHandle } from "./project/components/handles";
 
 export const projects = ProjectController;
 export const drag: IDragController = DragController;
@@ -37,8 +41,9 @@ export const setInteractive = display.$setInteractive;
 export const nextTick = display.appNextTick;
 
 /** Used for Playwright testing. */
-export function resolveCoordinate(p: IPoint): IPoint {
-	const sheet = ProjectService.sheet.value;
+export function resolveCoordinate(p: IPoint, mode?: DesignMode): IPoint {
+	const design = ProjectService.project.value?.design;
+	const sheet = mode ? design?.[mode].$sheet : ProjectService.sheet.value;
 	if(!sheet) return { x: NaN, y: NaN };
 	const rect = display.canvas.getBoundingClientRect();
 	const global = sheet.$view.toGlobal(p);
@@ -75,6 +80,75 @@ export const history = {
 		ProjectController.all().forEach(p => p.history.$notifySave());
 	},
 };
+
+////////////////////////////////////////////////////////////////////////////////
+// e2e methods
+////////////////////////////////////////////////////////////////////////////////
+
+export async function waitForUpdate(): Promise<void> {
+	const proj = projects.current.value;
+	if(!proj) return;
+	await proj.design.$batchUpdateManager.$updateComplete;
+}
+
+export function getSelectionTag(): string | undefined {
+	return selection.selections[0]?.$tag;
+}
+
+export function getX(): number {
+	return (selection.selections[0] as Draggable)?.$location.x ?? NaN;
+}
+
+export function getVertices(): Record<number, IPoint> {
+	const result: Record<number, IPoint> = {};
+	const proj = projects.current.value;
+	if(proj) {
+		for(const v of proj.design.tree.$vertices) {
+			result[v.id] = { ...v.$location };
+		}
+	}
+	return result;
+}
+
+export function getFlap(i: number) {
+	const flaps = projects.current.value?.design.layout.$flaps ?? [];
+	return [...flaps].find(f => f.id == i)?.toJSON();
+}
+
+/** The visible resize handles of all flaps, in grid coordinates. */
+export function getHandles(): VisibleHandle[] {
+	const flaps = projects.current.value?.design.layout.$flaps ?? [];
+	return [...flaps].flatMap(f => f.$handles.$getVisible());
+}
+
+/** The draggable resize handles of the active sheet, in grid coordinates. */
+export function getSheetHandles(): VisibleHandle[] {
+	return ProjectService.sheet.value?.$resizer.$getDraggable() ?? [];
+}
+
+/** The scale of the active sheet, including the ongoing transition. */
+export function getScale(): number {
+	return ProjectService.sheet.value?.$scale ?? NaN;
+}
+
+/** The direction of the focused handle of the flap or the sheet, if any. */
+export function getFocusedHandle(): IPoint | null {
+	const c = selection.selections[0];
+	if(c && !Flap.$isFlap(c)) return null;
+	const target = c ?? ProjectService.sheet.value?.$resizer;
+	const h = target?.$handles.$focused.value;
+	return h ? { x: h.x, y: h.y } : null;
+}
+
+/** The radius of the selected flap. */
+export function getRadius(): number {
+	const c = selection.selections[0];
+	return c && Flap.$isFlap(c) ? c.radius : NaN;
+}
+
+export function getSheet(mode: DesignMode): JSheet | undefined {
+	return projects.current.value?.design[mode].$sheet.toJSON();
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Debug methods

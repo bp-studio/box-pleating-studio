@@ -20,13 +20,18 @@ import {
 } from "./components/tree/clipboard";
 import { formatEdges, formatFlaps } from "shared/utils/treeString";
 import Analytics from "app/services/analyticsService";
+import { canSplit } from "app/misc/canSplit";
 
 import type { ITagObject } from "client/shared/interface";
 import type { Sheet } from "./components/sheet";
+import type { Pane } from "./components/sheetUtil";
 import type { Project } from "./project";
 import type { UpdateModel } from "core/service/updateModel";
 import type { Stretch } from "./components/layout/stretch";
 import type { DesignMode, JDesign, JFlap, JSheet, JState, JStretch, JVertex, Memento, NodeId } from "shared/json";
+
+/** The width of the divider between the panes when they are split. */
+export const DIVIDER_WIDTH = 6;
 
 //=================================================================
 /**
@@ -46,11 +51,28 @@ export class Design extends View implements ISerializable<JDesign>, ITagObject {
 	public get description(): string { return this._description.value; }
 	public set description(v: string) { this._description.value = v; }
 
+	/**
+	 * The mode of the active sheet. When the panes are split, both sheets are
+	 * shown, and this decides which one is active.
+	 */
 	private readonly _mode = shallowRef<DesignMode>("tree");
 	public get mode(): DesignMode { return this._mode.value; }
 	public set mode(v: DesignMode) {
 		this._mode.value = v;
 		Analytics.modeChanged(this);
+	}
+
+	/**
+	 * Whether the tree (on the left) and the layout (on the right) are shown
+	 * side by side. Not saved with the project. It is suspended while the
+	 * screen is too narrow (see {@link canSplit}).
+	 */
+	private readonly _split = shallowRef(false);
+	public get split(): boolean { return this._split.value && canSplit.value; }
+	public set split(v: boolean) {
+		this._split.value = v;
+		// The panes change, so the scrolling positions need to be checked.
+		display.scrollView.$updateScrollbar();
 	}
 
 	public readonly layout: Layout;
@@ -88,12 +110,47 @@ export class Design extends View implements ISerializable<JDesign>, ITagObject {
 		this.tree = new Tree(project, view, json.tree, state?.tree);
 		this.$addChild(this.layout.$sheet);
 		this.$addChild(this.tree.$sheet);
+		this.layout.$sheet.$setDesign(this);
+		this.tree.$sheet.$setDesign(this);
 
 		this.$reactDraw(this._onModeChanged);
 	}
 
+	/** The active sheet, see {@link mode}. */
 	public get sheet(): Sheet {
 		return this.mode == "layout" ? this.layout.$sheet : this.tree.$sheet;
+	}
+
+	/** The sheets currently shown. */
+	public get $visibleSheets(): Sheet[] {
+		return this.split ?
+			[this.tree.$sheet, this.layout.$sheet] :
+			[this.sheet];
+	}
+
+	/** The region of the canvas for the sheet of the given mode. */
+	public $getPane(mode: DesignMode): Pane {
+		const { width, height } = display.viewport;
+		if(!this.split) return { x: 0, y: 0, width, height };
+		// Leave a gap between the panes for the divider
+		const left = Math.round((width - DIVIDER_WIDTH) / 2);
+		const right = left + DIVIDER_WIDTH;
+		return mode == "tree" ?
+			{ x: 0, y: 0, width: left, height } :
+			{ x: right, y: 0, width: width - right, height };
+	}
+
+	/** The visible sheet at the given point on the canvas. */
+	public $sheetAt(p: IPoint): Sheet {
+		return this.$visibleSheets.find(s => s.$paneContains(p)) ?? this.sheet;
+	}
+
+	/**
+	 * Make the sheet of the given mode active, without recording it as a mode
+	 * change (as it happens whenever the user interacts with the other pane).
+	 */
+	public $focus(mode: DesignMode): void {
+		this._mode.value = mode;
 	}
 
 	public toJSON(session?: true): JDesign {
@@ -259,8 +316,9 @@ export class Design extends View implements ISerializable<JDesign>, ITagObject {
 
 	private _onModeChanged(): void {
 		const mode = this.mode;
-		this.layout.$sheet.$toggle(mode === "layout");
-		this.tree.$sheet.$toggle(mode === "tree");
+		const split = this.split;
+		this.layout.$sheet.$toggle(split || mode === "layout");
+		this.tree.$sheet.$toggle(split || mode === "tree");
 		if(mode === "layout") this.layout.$flaps.$sync.clear();
 	}
 

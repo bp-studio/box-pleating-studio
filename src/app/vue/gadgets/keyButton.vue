@@ -28,7 +28,8 @@
 	function down(repeat: number, e?: Event): void {
 		const SENSITIVITY = 150;
 		if(props.show) {
-			if(Studio.dragByKey(props.dir)) Analytics.input("move", "dpad");
+			const target = Studio.dragByKey(props.dir);
+			if(target) Analytics.input("move", "dpad", { target });
 			to = setTimeout(() => down(SENSITIVITY), repeat);
 		} else {
 			up();

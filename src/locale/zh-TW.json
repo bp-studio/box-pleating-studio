@@ -107,7 +107,8 @@
 		},
 		"view": {
 			"tree": "樹狀結構",
-			"layout": "佈局"
+			"layout": "佈局",
+			"split": "並排檢視"
 		},
 		"tab": {
 			"clone": "複製",

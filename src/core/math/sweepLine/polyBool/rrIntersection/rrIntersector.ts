@@ -14,7 +14,6 @@ export type Segment = AALineSegment | ArcSegment;
  * {@link RRIntersector} manages the intersection of segments.
  */
 //=================================================================
-
 export class RRIntersector extends Intersector {
 
 	/**

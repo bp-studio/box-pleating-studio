@@ -49,7 +49,6 @@ const EXTRA_SIZE_WEIGHT = 10;
  * {@link Piece}s into one {@link JDevice}.
  */
 //=================================================================
-
 export abstract class JoinLogic {
 
 	protected readonly joiner: Joiner;

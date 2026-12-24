@@ -11,38 +11,38 @@ const array<double, 4> fx = {-1, 1, -1, 1};
 const array<double, 4> fy = {-1, 1, 1, -1};
 const array<double, 4> v = {0.5, -1.5, -0.5, -0.5};
 
-class DiagBounds: public VectorConstraint {
-  public:
-    DiagBounds() = delete;
-	DiagBounds(const int i, const int offset)
-		: VectorConstraint(Type::inequality, 4), ix(i * 2), iy(i * 2 + 1), off{-offset, offset, offset, offset} {}
+double Diag::bound_penalty(const double *x, const double m, const vector<Flap> &flaps, double *grad) const {
+	double e = 0;
+	for(int i = 0; i < (int)flaps.size(); i++) {
+		const int ix = i * 2;
+		const int iy = i * 2 + 1;
 
-  protected:
-	const int ix;
-	const int iy;
-	const array<int, 4> off;
-
-	void constraint(double *result, const double *x, double *grad) const override {
-		if(grad) {
-			for(int n = 0; n < 4; n++) {
-				reset(grad, off[n]);
-				grad[ix] = fx[n];
-				grad[iy] = fy[n];
-				grad += Shared::dim;
+		// The box [0, 1]
+		for(const int n: {ix, iy}) {
+			const double lo = -x[n];
+			const double hi = x[n] - 1;
+			if(lo > 0) {
+				e += lo * lo;
+				grad[n] -= 2 * lo;
+			} else if(hi > 0) {
+				e += hi * hi;
+				grad[n] += 2 * hi;
 			}
 		}
+
+		// The four sides of the diamond: LL, UR, UL, LR
+		const int offset = min(flaps[i].width, flaps[i].height);
+		const array<int, 4> off = {-offset, offset, offset, offset};
 		for(int n = 0; n < 4; n++) {
-			*(result + n) = fx[n] * x[ix] + fy[n] * x[iy] + off[n] * x[Shared::last] + v[n];
+			const double c = fx[n] * x[ix] + fy[n] * x[iy] + off[n] * m + v[n];
+			if(c > 0) {
+				e += c * c;
+				grad[ix] += 2 * c * fx[n];
+				grad[iy] += 2 * c * fy[n];
+			}
 		}
 	}
-};
-
-void Diag::add_bounds(ConstraintList &cons, const vector<Flap> &flaps) const {
-	for(int i = 0; i < Shared::flap_count; i++) {
-		const auto &flap = flaps[i];
-		auto offset = min(flap.width, flap.height);
-		cons.emplace_back(make_unique<DiagBounds>(i, offset));
-	}
+	return e;
 }
 
 /** The minimal half-size of the sheet for the flap to be placed at (x, y); the inverse of {@link Diag::int_contains}. */
