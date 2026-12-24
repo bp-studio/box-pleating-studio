@@ -9,6 +9,8 @@ allowBuilds:
 overrides:
   js-yaml: ^4.1.1
   magic-string: ^0.30.0
+  # v5 depends on an outdated node-gyp with many deprecated packages
+  "@twbs/fantasticon>ttf2woff2": ^8.0.1
 peerDependencyRules:
   allowAny:
     - eslint
@@ -19,3 +21,6 @@ publicHoistPattern:
   - "@rspack/core"
   - "@popperjs/core"
   - "@vue/*"
+permissions:
+  pixi.js:
+    skills: false
